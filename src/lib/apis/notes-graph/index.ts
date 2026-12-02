@@ -21,6 +21,8 @@ export type NoteReference = {
 	occurrences: number;
 	snippet?: string | null;
 	updated_at: number;
+	// Unlinked mentions only: whether the viewer may turn them into links.
+	writable?: boolean;
 };
 
 export type GraphNode = {
@@ -74,6 +76,15 @@ export const getNoteBacklinks = (token: string, id: string) =>
 
 export const getNoteMentions = (token: string, id: string, limit = 50) =>
 	request<NoteReference[]>(token, `/notes/${encodeURIComponent(id)}/mentions`, { limit });
+
+// Turns the mentions of note `id` in one page of another note into [[wikilinks]].
+export const linkNoteMentions = (token: string, id: string, sourceNoteId: string, pageId: string) =>
+	request<{ status: string; linked: number }>(
+		token,
+		`/notes/${encodeURIComponent(id)}/mentions/link`,
+		{},
+		{ method: 'POST', body: JSON.stringify({ source_note_id: sourceNoteId, page_id: pageId }) }
+	);
 
 export const getNotesGraph = (token: string, includeUnresolved = true) =>
 	request<NotesGraph>(token, '/graph', { include_unresolved: includeUnresolved });

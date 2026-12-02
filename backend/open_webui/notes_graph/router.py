@@ -5,17 +5,25 @@ allowed for the user, a single note needs read access (admins may open any note)
 and every list only contains notes the viewer may read themselves.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from open_webui.constants import ERROR_MESSAGES
+from open_webui.events import EVENTS, publish_event
 from open_webui.internal.db import get_async_session
-from open_webui.models.notes import Notes
-from open_webui.notes_graph import NOTES_GRAPH_VERSION, queries, service
+from open_webui.models.notes import NotePageConflict, Notes, NoteUpdateForm, get_page
+from open_webui.notes_graph import NOTES_GRAPH_VERSION, queries, rewrite, service
 from open_webui.routers.notes import check_notes_access
+from open_webui.socket.main import close_changed_note_documents, sio
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_admin_user, get_verified_user
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
+
+
+class LinkMentionsForm(BaseModel):
+    source_note_id: str
+    page_id: str | None = None
 
 
 async def _readable_note(id: str, user, db: AsyncSession):
@@ -53,7 +61,69 @@ async def get_unlinked_mentions(
 ):
     await _prepare(user, db)
     note = await _readable_note(id, user, db)
-    return await queries.get_unlinked_mentions(note, user.id, db, limit=limit)
+    mentions = await queries.get_unlinked_mentions(note, user.id, db, limit=limit)
+    writable: dict[str, bool] = {}
+    for mention in mentions:
+        source_id = mention['note_id']
+        if source_id not in writable:
+            source = await Notes.get_note_by_id(source_id, db=db)
+            writable[source_id] = bool(source) and (
+                user.role == 'admin' or await has_note_access(user.id, source, 'write', db)
+            )
+        mention['writable'] = writable[source_id] and rewrite.linkable_title(note.title) is not None
+    return mentions
+
+
+@router.post('/notes/{id}/mentions/link')
+async def link_mentions(
+    request: Request,
+    id: str,
+    form_data: LinkMentionsForm,
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Turns the mentions of note ``id`` in one page of the source note into wikilinks.
+
+    Needs read access to the linked note and write access to the source note, like an
+    edit in the editor. Open editors of that page reload, as after any external edit.
+    """
+    await _prepare(user, db)
+    target = await _readable_note(id, user, db)
+    title = rewrite.linkable_title(target.title)
+    if not title:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='This title cannot be linked')
+    source = await Notes.get_note_by_id(form_data.source_note_id, db=db)
+    if not source:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    if user.role != 'admin' and not await has_note_access(user.id, source, 'write', db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.DEFAULT())
+    if source.id == target.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='A note cannot link to itself')
+
+    try:
+        page = get_page(source.data, form_data.page_id)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    content, count = rewrite.link_mentions_in_content(page.get('content') or {}, target.id, title)
+    if not count:
+        return {'status': 'ok', 'linked': 0}
+
+    try:
+        updated = await Notes.update_note_by_id(
+            source.id,
+            NoteUpdateForm(page_id=page['id'], page_revision=page.get('revision', 0), data={'content': content}),
+            db=db,
+        )
+    except NotePageConflict as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+
+    # Same follow-up as upstream's note update endpoint.
+    await close_changed_note_documents(source, updated)
+    await sio.emit('events', {'data': {'type': 'note:updated', 'data': updated.model_dump()}}, to=f'note:{updated.id}')
+    await publish_event(request, EVENTS.NOTE_UPDATED, actor=user, subject_id=updated.id, data={'title': updated.title})
+    return {'status': 'ok', 'linked': count}
 
 
 @router.get('/graph')

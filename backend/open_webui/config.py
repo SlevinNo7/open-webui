@@ -80,6 +80,10 @@ def run_migrations():
 
 if ENABLE_DB_MIGRATIONS:
     run_migrations()
+    # fork:notes-graph: the fork's own migrations, kept out of upstream's chain
+    from open_webui.notes_graph.migrate import run_migrations as run_notes_graph_migrations
+
+    run_notes_graph_migrations()
 
 
 async def import_legacy_config_json():

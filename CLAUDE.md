@@ -25,8 +25,8 @@ Notizen als Chat-Kontext). Upstream-Merges müssen einfach bleiben.
 ## Branches
 
 - `main`: unveränderter Spiegel von upstream (`git merge --ff-only upstream/main`)
-- `obsidian`: Fork-Hauptzweig; Feature-Branches gehen per PR nach `obsidian`
-- Upstream-Sync: `main` fast-forward, dann `main` in `obsidian` mergen (kein Rebase)
+- `wikivault`: Fork-Hauptzweig; Feature-Branches gehen per PR nach `wikivault`
+- Upstream-Sync: `main` fast-forward, dann `main` in `wikivault` mergen (kein Rebase)
 
 ## Lokale Entwicklung
 

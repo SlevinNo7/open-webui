@@ -118,12 +118,12 @@
 	</Tooltip>
 
 	<div slot="content" class="flex h-full max-h-[min(36rem,calc(100dvh-6rem))] flex-col">
-		<div class="flex gap-1 px-3 pt-3 pb-2 text-sm" role="tablist">
+		<div class="flex gap-1 overflow-x-auto px-3 pt-3 pb-2 text-sm scrollbar-none" role="tablist">
 			<button
 				type="button"
 				role="tab"
 				aria-selected={tab === 'backlinks'}
-				class="rounded-xl px-2.5 py-1 transition {tab === 'backlinks'
+				class="whitespace-nowrap rounded-xl px-2 py-1 transition {tab === 'backlinks'
 					? 'bg-base-100 dark:bg-base-800'
 					: 'text-base-500 hover:text-base-800 dark:hover:text-base-100'}"
 				on:click={() => (tab = 'backlinks')}
@@ -135,7 +135,7 @@
 				type="button"
 				role="tab"
 				aria-selected={tab === 'mentions'}
-				class="rounded-xl px-2.5 py-1 transition {tab === 'mentions'
+				class="whitespace-nowrap rounded-xl px-2 py-1 transition {tab === 'mentions'
 					? 'bg-base-100 dark:bg-base-800'
 					: 'text-base-500 hover:text-base-800 dark:hover:text-base-100'}"
 				on:click={() => (tab = 'mentions')}
@@ -149,7 +149,7 @@
 				type="button"
 				role="tab"
 				aria-selected={tab === 'graph'}
-				class="rounded-xl px-2.5 py-1 transition {tab === 'graph'
+				class="whitespace-nowrap rounded-xl px-2 py-1 transition {tab === 'graph'
 					? 'bg-base-100 dark:bg-base-800'
 					: 'text-base-500 hover:text-base-800 dark:hover:text-base-100'}"
 				on:click={() => (tab = 'graph')}

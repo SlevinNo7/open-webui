@@ -9,6 +9,7 @@
 	import { folders, user } from '$lib/stores';
 	import { getFolders } from '$lib/apis/folders';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
+	import { searchNoteItems } from '$lib/components/notes-graph/chatPicker'; // fork:notes-graph
 	import { removeLastWordFromString, isValidHttpUrl, isYoutubeUrl, decodeString } from '$lib/utils';
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -72,13 +73,15 @@
 
 	let knowledgeItems = [];
 	let fileItems = [];
+	let noteItems = []; // fork:notes-graph
 
-	$: items = [...folderItems, ...knowledgeItems, ...fileItems];
+	$: items = [...folderItems, ...knowledgeItems, ...noteItems, ...fileItems];
 
 	const handleSearchInput = () => {
 		searchController?.abort();
 		knowledgeItems = [];
 		fileItems = [];
+		noteItems = [];
 		clearTimeout(searchDebounceTimer);
 		searchDebounceTimer = setTimeout(() => {
 			getItems();
@@ -100,6 +103,10 @@
 		const { signal } = searchController;
 		getKnowledgeItems(signal);
 		getKnowledgeFileItems(signal);
+		// fork:notes-graph: only notes the user may read
+		searchNoteItems(query, signal).then((res) => {
+			if (!signal.aborted) noteItems = res;
+		});
 	};
 
 	$: folderItems = $folders
@@ -178,6 +185,8 @@
 					{$i18n.t('Folders')}
 				{:else if item?.type === 'collection'}
 					{$i18n.t('Knowledge')}
+				{:else if item?.type === 'note'}
+					{$i18n.t('Notes')}
 				{:else if item?.type === 'file'}
 					{$i18n.t('Files')}
 				{/if}
@@ -212,7 +221,9 @@
 								? `${item?.collection?.name} > ${$i18n.t('File')}`
 								: item?.type === 'collection'
 									? $i18n.t('Knowledge Base')
-									: ''}
+									: item?.type === 'note'
+										? $i18n.t('Note')
+										: ''}
 						placement="top"
 					>
 						{#if item?.type === 'collection'}

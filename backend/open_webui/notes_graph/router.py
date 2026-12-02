@@ -5,11 +5,12 @@ allowed for the user, a single note needs read access (admins may open any note)
 and every list only contains notes the viewer may read themselves.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.models.notes import Notes
-from open_webui.notes_graph import NOTES_GRAPH_VERSION, queries, service
+from open_webui.notes_graph import NOTES_GRAPH_VERSION, queries, service, tree
+from open_webui.routers.folders import check_folders_permission
 from open_webui.routers.notes import check_notes_access
 from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_admin_user, get_verified_user
@@ -81,6 +82,22 @@ async def get_local_graph(
         # An admin viewing someone else's note sees the note itself, but no unreadable neighbours.
         graph['nodes'].append({'id': note.id, 'type': 'note', 'title': note.title, 'degree': 0})
     return queries.local_subgraph(graph, note.id, depth)
+
+
+@router.get('/tree')
+async def get_tree(request: Request, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+    """Readable notes grouped by the folders the viewer may see.
+
+    Folders are left out when the folders feature is off or not allowed for the user;
+    every note then sits at the root.
+    """
+    await check_notes_access(user, db=db)
+    try:
+        await check_folders_permission(request, user, db=db)
+        include_folders = True
+    except HTTPException:
+        include_folders = False
+    return await tree.get_tree(user.id, db, include_folders=include_folders)
 
 
 @router.get('/suggest')

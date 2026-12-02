@@ -69,6 +69,7 @@
 		'/channels/:id/encrypted': () => import('$lib/components/channel/EncryptedChannel.svelte'),
 		'/notes': () => import('$lib/components/notes/NotesPage.svelte'),
 		'/notes/new': () => import('$lib/components/notes/CreateNote.svelte'),
+		'/notes/graph': () => import('$lib/components/notes-graph/NotesGraphPage.svelte'), // fork:notes-graph
 		'/notes/:id': () => import('$lib/components/notes/NoteEditor.svelte'),
 		'/automations': () => import('$lib/components/automations/Automations.svelte'),
 		'/automations/:id': () => import('$lib/components/automations/Automation.svelte'),

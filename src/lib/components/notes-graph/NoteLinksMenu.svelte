@@ -5,7 +5,14 @@
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Link from '$lib/components/icons/Link.svelte';
-	import { getNoteBacklinks, getNoteMentions, type NoteReference } from '$lib/apis/notes-graph';
+	import {
+		getLocalNotesGraph,
+		getNoteBacklinks,
+		getNoteMentions,
+		type NoteReference,
+		type NotesGraph
+	} from '$lib/apis/notes-graph';
+	import NotesGraphView from './NotesGraphView.svelte';
 
 	const i18n = getContext<any>('i18n');
 
@@ -13,7 +20,10 @@
 	export let onOpen: (noteId: string, pageId: string | null) => void;
 
 	let show = false;
-	let tab: 'backlinks' | 'mentions' = 'backlinks';
+	let tab: 'backlinks' | 'mentions' | 'graph' = 'backlinks';
+	let localGraph: NotesGraph | null = null;
+	let depth = 1;
+	let graphKey = '';
 	let backlinks: NoteReference[] = [];
 	let mentions: NoteReference[] | null = null;
 	let loading = false;
@@ -53,6 +63,22 @@
 
 	$: if (show && tab === 'mentions' && mentions === null && noteId) loadMentions(noteId);
 
+	const loadGraph = async (key: string) => {
+		const [id, level] = key.split('|');
+		try {
+			const result = await getLocalNotesGraph(localStorage.token, id, Number(level));
+			if (key === graphKey) localGraph = result;
+		} catch (e) {
+			error = String(e);
+		}
+	};
+
+	$: if (show && tab === 'graph' && noteId && graphKey !== `${noteId}|${depth}`) {
+		graphKey = `${noteId}|${depth}`;
+		localGraph = null;
+		loadGraph(graphKey);
+	}
+
 	const open = (reference: NoteReference) => {
 		show = false;
 		onOpen(reference.note_id, reference.page_id === 'main' ? null : reference.page_id);
@@ -74,6 +100,7 @@
 		if (open) {
 			loadBacklinks(noteId);
 			mentions = null;
+			graphKey = '';
 		}
 	}}
 >
@@ -118,6 +145,17 @@
 					<span class="ml-1 text-xs tabular-nums text-base-500">{mentions.length}</span>
 				{/if}
 			</button>
+			<button
+				type="button"
+				role="tab"
+				aria-selected={tab === 'graph'}
+				class="rounded-xl px-2.5 py-1 transition {tab === 'graph'
+					? 'bg-base-100 dark:bg-base-800'
+					: 'text-base-500 hover:text-base-800 dark:hover:text-base-100'}"
+				on:click={() => (tab = 'graph')}
+			>
+				{$i18n.t('Graph')}
+			</button>
 		</div>
 
 		<div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3 scrollbar-thin">
@@ -146,6 +184,37 @@
 						{/if}
 					</button>
 				{/each}
+			{:else if tab === 'graph'}
+				<div class="flex items-center gap-2 px-2 pb-1 text-xs text-base-500">
+					<label for="notes-graph-depth">{$i18n.t('Depth')}</label>
+					<select
+						id="notes-graph-depth"
+						class="w-14 rounded-lg bg-base-50 px-1.5 py-0.5 text-base-800 outline-hidden dark:bg-base-850 dark:text-base-100"
+						bind:value={depth}
+					>
+						<option value={1}>1</option>
+						<option value={2}>2</option>
+						<option value={3}>3</option>
+					</select>
+					<div class="flex-1"></div>
+					<a href="/notes/graph" class="hover:text-base-800 dark:hover:text-base-100"
+						>{$i18n.t('Open full graph')}</a
+					>
+				</div>
+				{#if localGraph}
+					<NotesGraphView
+						graph={localGraph}
+						centerId={noteId}
+						height={320}
+						onOpen={(node) => {
+							if (node.type !== 'note' || node.id === noteId) return;
+							show = false;
+							onOpen(node.id, null);
+						}}
+					/>
+				{:else}
+					<div class="px-2 py-3 text-sm text-base-500">{$i18n.t('Loading...')}</div>
+				{/if}
 			{:else if loading || mentions === null}
 				<div class="px-2 py-3 text-sm text-base-500">{$i18n.t('Loading...')}</div>
 			{:else}

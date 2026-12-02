@@ -848,6 +848,10 @@ app.include_router(channels.router, prefix='/api/v1/channels', tags=['channels']
 app.include_router(chats.router, prefix='/api/v1/chats', tags=['chats'])
 app.include_router(comments.router, prefix='/api/v1/comments', tags=['comments'])
 app.include_router(notes.router, prefix='/api/v1/notes', tags=['notes'])
+# fork:notes-graph
+from open_webui.notes_graph import router as notes_graph_router  # noqa: E402
+
+app.include_router(notes_graph_router.router, prefix='/api/v1/notes-graph', tags=['notes-graph'])
 app.include_router(search.router, prefix='/api/v1/search', tags=['search'])
 
 

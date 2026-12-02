@@ -12,6 +12,7 @@ from open_webui.env import DATABASE_PASSWORD, DATABASE_SCHEMA, DATABASE_URL
 from open_webui.internal.db import enable_iam_token_auth, extract_ssl_params_from_url, reattach_ssl_params_to_url
 from open_webui.notes_graph.migrate import VERSION_TABLE
 from open_webui.notes_graph.models import NoteLink
+from open_webui.notes_graph.wiki.models import WIKI_TABLES
 from sqlalchemy import create_engine, inspect, pool
 
 alembic_config = alembic.context.config
@@ -26,7 +27,7 @@ if ssl_query_params:
 def include_object(object, name, type_, reflected, compare_to):
     # Autogenerate must only ever see the fork's own tables.
     if type_ == 'table':
-        return name in {'note_link', 'note_graph_meta'}
+        return name in {'note_link', 'note_graph_meta', *WIKI_TABLES}
     return True
 
 

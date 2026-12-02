@@ -26,7 +26,7 @@ if ssl_query_params:
 def include_object(object, name, type_, reflected, compare_to):
     # Autogenerate must only ever see the fork's own tables.
     if type_ == 'table':
-        return name in {'note_link'}
+        return name in {'note_link', 'note_graph_meta'}
     return True
 
 

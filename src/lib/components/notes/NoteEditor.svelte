@@ -36,6 +36,13 @@
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
+	// fork:notes-graph – [[wikilinks]] with autocompletion
+	import { WikiLink } from '$lib/components/notes-graph/WikiLink';
+	const wikiLink = WikiLink.configure({
+		i18n,
+		onOpen: (noteId, pageId) => goto(`/notes/${noteId}${pageId ? `?page=${pageId}` : ''}`)
+	});
+
 	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
 	import { equalEditorJSON } from '$lib/utils/editorJson';
@@ -1584,6 +1591,7 @@ ${content}
 											id={`note-${note.id}-${renderedPage.id}`}
 											className="input-prose-sm ps-4 pe-0.5 pt-2 flex-1 min-h-[12rem]"
 											json={true}
+											extensions={[wikiLink]}
 											bind:value={renderedPage.content.json}
 											html={editorHtml}
 											documentId={activeDocumentId}

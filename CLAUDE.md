@@ -36,7 +36,7 @@ Voraussetzungen: Node 18.13–22, Python 3.11–3.12, optional `uv`.
 git remote add upstream https://github.com/open-webui/open-webui.git
 
 # Frontend (Port 5173)
-npm install
+npm install            # schlägt der CUDA-Download von onnxruntime fehl: --onnxruntime-node-install-cuda=skip
 npm run dev            # führt vorher crypto:verify und pyodide:fetch aus
 
 # Backend (Port 8080, zweites Terminal)
@@ -54,6 +54,10 @@ uv venv -p 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements-slim.t
 export USE_SLIM_DOCKER=true WEBUI_SECRET_KEY=dev-secret-dev-secret DATA_DIR=/tmp/owdata
 .venv/bin/python -c "import open_webui.main"   # schneller Importtest des Backends
 ```
+
+Für Tests im Browser gegen `http://127.0.0.1:5173` muss das Backend diesen Origin erlauben, sonst
+scheitert der Socket (und damit das Speichern von Notizen):
+`CORS_ALLOW_ORIGIN="http://localhost:5173;http://127.0.0.1:5173"`.
 
 Daten liegen standardmäßig in `backend/data` (SQLite `webui.db`). Für PostgreSQL
 `DATABASE_URL` setzen. Der erste angelegte Account wird Admin.

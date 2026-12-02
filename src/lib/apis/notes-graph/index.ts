@@ -1,0 +1,93 @@
+// fork:notes-graph – API client for /api/v1/notes-graph
+import { WEBUI_API_BASE_URL } from '$lib/constants';
+
+const BASE = `${WEBUI_API_BASE_URL}/notes-graph`;
+
+export type NoteSuggestion = {
+	id: string;
+	title: string;
+	folder_id?: string | null;
+	pages: { id: string; title: string }[];
+	updated_at: number;
+};
+
+export type NoteReference = {
+	note_id: string;
+	title: string;
+	page_id: string;
+	page_title?: string | null;
+	target_page_id?: string | null;
+	target_page_title?: string | null;
+	occurrences: number;
+	snippet?: string | null;
+	updated_at: number;
+};
+
+export type GraphNode = {
+	id: string;
+	type: 'note' | 'ghost';
+	title: string;
+	folder_id?: string | null;
+	own?: boolean;
+	tags?: string[];
+	updated_at?: number;
+	degree: number;
+	distance?: number;
+};
+
+export type GraphEdge = { source: string; target: string; weight: number };
+export type NotesGraph = { nodes: GraphNode[]; edges: GraphEdge[] };
+
+const request = async <T>(
+	token: string,
+	path: string,
+	params: Record<string, string | number | boolean | undefined> = {},
+	init: RequestInit = {},
+	signal?: AbortSignal
+): Promise<T> => {
+	const search = new URLSearchParams();
+	for (const [key, value] of Object.entries(params)) {
+		if (value !== undefined && value !== '') search.set(key, String(value));
+	}
+	const query = search.toString();
+	const res = await fetch(`${BASE}${path}${query ? `?${query}` : ''}`, {
+		...init,
+		signal,
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			authorization: `Bearer ${token}`
+		}
+	});
+	if (!res.ok) {
+		const error = await res.json().catch(() => ({}));
+		throw error?.detail ?? `${res.status} ${res.statusText}`;
+	}
+	return res.json();
+};
+
+export const suggestNotes = (token: string, q: string, limit = 20, signal?: AbortSignal) =>
+	request<NoteSuggestion[]>(token, '/suggest', { q, limit }, {}, signal);
+
+export const getNoteBacklinks = (token: string, id: string) =>
+	request<NoteReference[]>(token, `/notes/${encodeURIComponent(id)}/backlinks`);
+
+export const getNoteMentions = (token: string, id: string, limit = 50) =>
+	request<NoteReference[]>(token, `/notes/${encodeURIComponent(id)}/mentions`, { limit });
+
+export const getNotesGraph = (token: string, includeUnresolved = true) =>
+	request<NotesGraph>(token, '/graph', { include_unresolved: includeUnresolved });
+
+export const getLocalNotesGraph = (
+	token: string,
+	id: string,
+	depth = 1,
+	includeUnresolved = true
+) =>
+	request<NotesGraph>(token, `/notes/${encodeURIComponent(id)}/graph`, {
+		depth,
+		include_unresolved: includeUnresolved
+	});
+
+export const reindexNotesGraph = (token: string) =>
+	request<{ status: string; notes: number }>(token, '/reindex', {}, { method: 'POST' });

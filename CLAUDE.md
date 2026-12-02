@@ -71,6 +71,7 @@ npm run test:frontend         # vitest
 npm run format                # prettier
 npm run format:backend        # ruff format
 cd backend && pytest open_webui/notes_graph/tests   # Fork-Tests (Upstream hat keine Backend-Tests)
+cd backend && pytest open_webui/notes_graph/okf/tests   # OKF-Bibliothek, braucht nur PyYAML
 npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 ```
 
@@ -93,3 +94,13 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 - TipTap-Node `wikiLink` mit Attributen `noteId`, `pageId`, `title`, `alias`;
   HTML: `<span data-type="wikilink" data-note-id="…">[[Titel]]</span>`
 - Index: Tabelle `note_link`, wird bei jedem Speichern einer Notiz komplett ersetzt
+
+## OKF / LLM-Wiki
+
+- `backend/open_webui/notes_graph/okf/`: reine Bibliothek für das Open Knowledge Format v0.3
+  (Frontmatter mit kleinen Diffs, Links/Pfade, Vertrauensstufe, Veraltung, index.md/log.md,
+  Bundle-Validator). Keine DB, keine Notizen; Spezifikation:
+  https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md
+- `[[Wikilinks]]` sind in OKF keine Links. Beim Export werden sie zu relativen Markdown-Links
+  (`paths.relative_link`), beim Import zurück.
+- Frontmatter wird mit dem YAML-1.2-Core-Schema gelesen (`no`, `on`, Datumswerte bleiben Strings).

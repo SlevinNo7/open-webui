@@ -104,3 +104,8 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 - `[[Wikilinks]]` sind in OKF keine Links. Beim Export werden sie zu relativen Markdown-Links
   (`paths.relative_link`), beim Import zurück.
 - Frontmatter wird mit dem YAML-1.2-Core-Schema gelesen (`no`, `on`, Datumswerte bleiben Strings).
+- Lint (`notes_graph/wiki/lint/`): regelbasierte Prüfungen ohne KI, optional ein KI-Durchlauf als
+  `wiki_job` vom Typ `lint`; der Bericht landet als Seite „Prüfbericht“ (`pruefbericht`) im Wiki.
+  Zeitpläne startet eine Schleife aus dem Lifespan; nur der Worker mit der Sperre
+  `lock:wiki_scheduler` in `wiki_settings` arbeitet. `WIKI_SCHEDULER=false` hält einen Worker
+  heraus, `WIKI_SCHEDULER_POLL_INTERVAL` (Sekunden, Standard 60) setzt den Takt.

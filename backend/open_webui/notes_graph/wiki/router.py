@@ -219,6 +219,7 @@ async def create_wiki(
     # Everything is written out, so readers of wiki.config (export, agent) find every value
     # there even without the defaults of this module.
     config = _validated(stored, settings).model_dump(exclude_none=True)
+    config.update(schedule_owner_changes(form.config, user))
     try:
         wiki = await Wikis.insert_new_wiki(
             user.id,
@@ -279,6 +280,7 @@ async def update_wiki(
     if form.config is not None:
         changes, stored = _apply_patch(wiki.config, form.config)
         _validated(stored, settings)
+        changes = {**changes, **schedule_owner_changes(form.config, user)} if changes else changes
         if changes:
             update.config = changes
     updated = await Wikis.update_wiki_by_id(id, update, db=db)
@@ -313,3 +315,9 @@ async def delete_wiki(
 from open_webui.notes_graph.wiki.agent.router import router as agent_router  # noqa: E402
 
 router.include_router(agent_router)
+
+# Lint jobs, report and schedule (step 11): /{id}/lint...
+from open_webui.notes_graph.wiki.lint.router import router as lint_router  # noqa: E402
+from open_webui.notes_graph.wiki.lint.scheduler import schedule_owner_changes  # noqa: E402
+
+router.include_router(lint_router)

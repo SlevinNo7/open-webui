@@ -5326,7 +5326,7 @@
 	"Zoom out": "Verkleinern",
 	"Add another source": "Weitere Quelle hinzufügen",
 	"Add source to {{name}}": "Quelle zu {{name}} hinzufügen",
-	"Add to wiki": "Ins Wiki aufnehmen",
+	"Add to wiki": "Ins Wiki übernehmen",
 	"Adding chats is turned off for this wiki.": "Chats aufnehmen ist für dieses Wiki ausgeschaltet.",
 	"Adding web pages is turned off for this wiki.": "Webseiten aufnehmen ist für dieses Wiki ausgeschaltet.",
 	"Check subscribed knowledge bases": "Abonnierte Wissensbasen prüfen",
@@ -5380,5 +5380,9 @@
 	"Undo job": "Job rückgängig",
 	"Undone": "Rückgängig gemacht",
 	"was": "vorher",
-	"Wiki history": "Wiki-Verlauf"
+	"Wiki history": "Wiki-Verlauf",
+	"Add again": "Erneut übernehmen",
+	"All wikis": "Alle Wikis",
+	"The wiki \"{{name}}\" is taking over this chat. Progress is under the wiki's jobs.": "Das Wiki „{{name}}“ übernimmt diesen Chat. Den Fortschritt siehst du bei den Aufträgen des Wikis.",
+	"This chat is already in the wiki \"{{name}}\".": "Dieser Chat ist schon im Wiki „{{name}}“."
 }

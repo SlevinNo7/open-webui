@@ -118,3 +118,9 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
   Code: `wiki/agent/review.py`, API `wiki/agent/review_router.py`.
 - Neue Seiten unter `/notes/...` müssen auch im Seiten-Tab-Router `chat/Tabs/Page.svelte` eingetragen
   werden (Pfad ohne weitere Segmente, Parameter als Query), sonst landet `/notes/<x>` im Notiz-Editor.
+
+- Wiki im Chat (`notes_graph/wiki/chat.py`): Im `#`-Picker gewählte Wikis hängen als
+  `{type: 'wiki', id}` am Chat (`id: '*'` = alle lesbaren Wikis). Ein markierter Aufruf in
+  `utils/tools.get_builtin_tools` gibt dem Modell dann `list_wiki_pages`, `search_wiki`,
+  `read_wiki_page` (nur lesend, Rechte bei jedem Aufruf neu geprüft). „Ins Wiki übernehmen“ unter
+  Antworten ruft den Ingest-Endpunkt `POST /wiki/{id}/sources` mit `kind: 'chat'` auf.

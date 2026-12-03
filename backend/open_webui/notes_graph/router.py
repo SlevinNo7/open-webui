@@ -18,6 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
 
+# Wiki export (W5); kept in its own module to keep this file small.
+from open_webui.notes_graph.wiki import export_router  # noqa: E402
+
+router.include_router(export_router.router)
+
 
 async def _readable_note(id: str, user, db: AsyncSession):
     note = await Notes.get_note_by_id(id, db=db)

@@ -139,3 +139,29 @@ async def test_an_import_can_be_undone_from_the_history(make_user):
     undone = await undo_job(result['job_id'], erik)
     assert not undone['skipped'], undone
     assert await Notes.get_note_by_id(note_id) is None
+
+
+async def test_import_into_another_folder_copies_instead_of_updating_the_source(make_user):
+    """The same person imports an export into a second folder: new notes, the source wiki stays."""
+    from open_webui.models.notes import Notes
+
+    fritz = await make_user('fritz')
+    source = await Folders.insert_new_folder(fritz.id, FolderForm(name='Finance'))
+    await import_files(spec.FINANCE_BUNDLE, fritz, source)
+    exported = await export(source, fritz)
+    wiki = await Wikis.get_wiki_by_root_folder_id(source.id)
+    original = await Wikis.get_concept_by_path(wiki.id, 'computations/revenue')
+    before = (await Notes.get_note_by_id(original.note_id)).updated_at
+
+    target = await Folders.insert_new_folder(fritz.id, FolderForm(name='Kopie'))
+    result = await import_files(exported.files, fritz, target)
+    assert result['created'] and not result.get('updated')
+    assert (await Notes.get_note_by_id(original.note_id)).updated_at == before
+    copy = await Wikis.get_concept_by_path(
+        (await Wikis.get_wiki_by_root_folder_id(target.id)).id, 'computations/revenue'
+    )
+    assert copy.note_id != original.note_id
+
+    # Importing into the source wiki itself still updates by id.
+    again = await import_files(exported.files, fritz, source)
+    assert not again['created']

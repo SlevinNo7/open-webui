@@ -249,7 +249,8 @@ async def test_reimport_updates_skips_or_copies(make_user):
 async def test_reimport_matches_by_note_id_and_rebuilds_pages(make_user, make_note):
     user = await make_user()
     folder = await make_folder(user)
-    other_folder = await make_folder(user, 'Elsewhere')
+    # Ids only match notes inside the target folder (or its wiki); see the W12 roundtrip tests.
+    other_folder = await make_folder(user, 'Elsewhere', parent_id=folder.id)
     existing = await make_note(user, 'Old title', md='old')
     await Notes.update_note_folder_id_by_id(existing.id, other_folder.id)
     page_id = '6a3f1f5e-2b51-4a4c-9a39-1f1a3c3c9d11'

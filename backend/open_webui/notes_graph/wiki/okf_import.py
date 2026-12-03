@@ -285,6 +285,14 @@ async def plan_import(bundle: Bundle, user, options: ImportOptions, db: AsyncSes
         raise OkfImportError(f'Unknown conflict action {options.on_conflict!r}')
 
     wiki, prefix = await _wiki_for_folder(options.folder_id, db)
+    # Notes named by x-openwebui-id are only updated inside the target wiki (or the target
+    # folder when it is no wiki yet): importing a bundle into another folder makes a copy
+    # instead of rewriting the wiki it was exported from.
+    scope_root = wiki.root_folder_id if wiki else folder.id
+    async with _session(db) as session:
+        from open_webui.notes_graph.wiki.access import descendant_folder_ids
+
+        scope = {scope_root, *await descendant_folder_ids(scope_root, session)}
     metadata = bundle.metadata
     wiki_name = wiki.name if wiki else (options.wiki_name or _str(metadata.get('title')) or folder.name)
 
@@ -362,6 +370,8 @@ async def plan_import(bundle: Bundle, user, options: ImportOptions, db: AsyncSes
         existing = None
         if note_id and note_id not in taken_ids:
             existing = await _writable_note(note_id, user, db)
+            if existing is not None and existing.folder_id not in scope:
+                existing = None
             if existing is not None:
                 item.conflict = 'id'
         if existing is None and wiki is not None:

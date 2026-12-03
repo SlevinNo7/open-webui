@@ -162,6 +162,7 @@ Notizordner wird zum Wiki, ein KI-Modell pflegt ihn, alles ist protokolliert und
   `x-openwebui-page`, die Hauptseite verlinkt sie ab der Zeile `<!-- x-openwebui-pages -->`.
   Linktext: Alias, sonst Titel bzw. `Titel › Seite`; Ziele ohne Leserecht werden Text, nicht
   existierende bleiben `[[…]]`. Der Import (`wiki/okf_import.py`) liest genau das zurück;
+  `x-openwebui-id` trifft nur Notizen im Zielwiki bzw. Zielordner, sonst entsteht eine Kopie;
   `tests/test_wiki_roundtrip.py` sichert Export → Import → Export mit dem Bundle aus Anhang A.
 - Quellen (W8, `wiki/ingest/`): Datei, Wissensbasis, URL, Chat, Notiz; gleicher Text wird
   übersprungen (`force` erzwingt). Abonnierte Wissensbasen werden über einen Event-Sink

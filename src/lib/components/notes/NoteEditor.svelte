@@ -39,6 +39,7 @@
 	// fork:notes-graph – [[wikilinks]] with autocompletion
 	import { WikiLink } from '$lib/components/notes-graph/WikiLink';
 	import NoteLinksMenu from '$lib/components/notes-graph/NoteLinksMenu.svelte';
+	import WikiNoteHistoryButton from '$lib/components/notes-graph/wiki/WikiNoteHistoryButton.svelte'; // fork:notes-graph
 	const wikiLink = WikiLink.configure({
 		i18n,
 		onOpen: (noteId, pageId) => goto(`/notes/${noteId}${pageId ? `?page=${pageId}` : ''}`)
@@ -1286,6 +1287,9 @@ ${content}
 										</div>
 									{/if}
 								{/if}
+
+								<!-- fork:notes-graph: wiki history and proposals of this note -->
+								<WikiNoteHistoryButton noteId={note.id} />
 
 								<!-- fork:notes-graph: backlinks and unlinked mentions -->
 								<NoteLinksMenu

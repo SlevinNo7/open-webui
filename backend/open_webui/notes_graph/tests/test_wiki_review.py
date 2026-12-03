@@ -202,6 +202,11 @@ async def test_job_in_suggest_mode_and_bulk_review(world):
         per_note = (await ben('GET', f'/{wiki.id}/history', params={'note_id': world['redis'].id})).json()
         assert per_note['items'] and all(i['note_id'] == world['redis'].id for i in per_note['items'])
 
+        note_history = (await ben('GET', f'/notes/{world["redis"].id}/history')).json()
+        assert note_history['wiki_id'] == wiki.id and note_history['pending'] >= 1
+        assert note_history['can_review'] is False
+        assert (await dora('GET', f'/notes/{world["redis"].id}/history')).status_code == 404
+
         # The Redis proposal conflicts (the page changed since), Dragonfly is accepted.
         await Notes.update_note_by_id(
             world['redis'].id, NoteUpdateForm(data={'content': {'md': 'Wieder von Hand.\n'}}, page_id='main')

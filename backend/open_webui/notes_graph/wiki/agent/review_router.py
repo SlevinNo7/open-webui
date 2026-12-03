@@ -14,10 +14,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
+from open_webui.models.notes import Notes
 from open_webui.notes_graph.wiki import access
 from open_webui.notes_graph.wiki.agent import review
 from open_webui.notes_graph.wiki.agent.config import effective_config
 from open_webui.notes_graph.wiki.models import ChangeStatus, WikiModel, Wikis
+from open_webui.utils.access_control.notes import has_note_access
 from open_webui.utils.auth import get_verified_user
 
 router = APIRouter()
@@ -75,6 +77,37 @@ async def get_history(
         'can_review': permission == 'write',
         # Lets the client page on although some rows were hidden.
         'next_skip': skip + len(changes) if len(changes) == limit else None,
+    }
+
+
+@router.get('/notes/{note_id}/history')
+async def get_note_history(
+    request: Request,
+    note_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    user=Depends(get_verified_user),
+    db: AsyncSession = Depends(get_async_session),
+):
+    """Wiki changes of one note, for the note editor. Empty when the note is in no wiki."""
+    await access.check_wiki_feature(request, user, db)
+    note = await Notes.get_note_by_id(note_id, db=db)
+    if note is None or not await has_note_access(user.id, note, 'read', db=db):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ERROR_MESSAGES.NOT_FOUND)
+    changes = await Wikis.get_changes_by_note_id(note_id, limit=limit, db=db)
+    if not changes:
+        return {'wiki_id': None, 'items': [], 'pending': 0}
+    # A note belongs to one wiki; changes of other wikis (after a move) are left out.
+    wiki_id = changes[0].wiki_id
+    try:
+        _, permission = await access.require_wiki(wiki_id, user, 'read', db)
+    except HTTPException:
+        return {'wiki_id': None, 'items': [], 'pending': 0}
+    items = [review.summary(c) for c in changes if c.wiki_id == wiki_id]
+    return {
+        'wiki_id': wiki_id,
+        'items': items,
+        'pending': sum(1 for i in items if i['status'] == 'pending'),
+        'can_review': permission == 'write',
     }
 
 

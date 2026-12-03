@@ -220,3 +220,32 @@ async def test_get_builtin_tools_hook(world):
 
     tools = await get_builtin_tools(request, {**extra(hana, []), '__chat_id__': None}, {}, model)
     assert 'read_wiki_page' not in tools
+
+
+async def test_wiki_picked_on_a_message_reaches_the_tools(world):
+    """The UI puts a wiki picked with # on the user message, not into the request files (W12)."""
+    from open_webui.models.chats import ChatForm, Chats
+
+    hana, recipes = world['hana'], world['recipes']
+    names = lambda funcs: [f.__name__ for f in funcs]  # noqa: E731
+
+    # The current user message carries the wiki.
+    message = {'id': 'm1', 'role': 'user', 'content': 'Wie koche ich Pasta?', 'files': [wiki_file(recipes.id)]}
+    params = {'__user__': as_dict(hana), '__metadata__': {'files': None, 'user_message': message}}
+    assert 'search_wiki' in names(await chat.builtin_wiki_tools(None, params))
+
+    # A later turn: the wiki sits on an earlier message of the saved chat.
+    saved = await Chats.insert_new_chat(
+        str(uuid.uuid4()),
+        hana.id,
+        ChatForm(chat={'title': 'Pasta', 'history': {'messages': {'m1': message}, 'currentId': 'm1'}}),
+    )
+    later = {'id': 'm2', 'role': 'user', 'content': 'Und Salz?', 'files': []}
+    params = {'__user__': as_dict(hana), '__metadata__': {'chat_id': saved.id, 'user_message': later}}
+    assert 'read_wiki_page' in names(await chat.builtin_wiki_tools(None, params))
+    result = json.loads(
+        await chat.search_wiki(
+            query='Nudeln', __request__=None, __user__=as_dict(hana), __metadata__=params['__metadata__']
+        )
+    )
+    assert result['results'], result

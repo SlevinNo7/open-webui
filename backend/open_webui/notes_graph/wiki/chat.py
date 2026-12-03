@@ -46,7 +46,38 @@ def selected_wiki_ids(files) -> list[str]:
 
 
 def _chat_files(metadata: dict | None, files: list | None = None) -> list:
-    return (metadata or {}).get('files') or files or []
+    """Attachments of the request: request files plus those of the current user message."""
+    metadata = metadata or {}
+    found = list(metadata.get('files') or files or [])
+    found += list((metadata.get('user_message') or {}).get('files') or [])
+    return found
+
+
+async def _history_files(metadata: dict | None, user_id: str | None) -> list:
+    """Attachments of the user messages saved in the chat.
+
+    The UI sends a wiki picked with ``#`` only on the user message, not as a request file,
+    and it stays attached for the following turns like other chat attachments.
+    """
+    from open_webui.models.chats import Chats
+
+    chat_id = (metadata or {}).get('chat_id')
+    if not chat_id or not user_id or str(chat_id).startswith('local:'):
+        return []
+    chat = await Chats.get_chat_by_id_and_user_id(chat_id, user_id)
+    messages = ((chat.chat or {}).get('history') or {}).get('messages') if chat else None
+    files: list = []
+    for message in (messages or {}).values():
+        if isinstance(message, dict) and message.get('role') == 'user':
+            files += [f for f in message.get('files') or [] if isinstance(f, dict) and f.get('type') == WIKI_FILE_TYPE]
+    return files
+
+
+async def _all_chat_files(metadata: dict | None, files: list | None, user_id: str | None) -> list:
+    found = _chat_files(metadata, files)
+    if selected_wiki_ids(found):
+        return found
+    return found + await _history_files(metadata, user_id)
 
 
 async def _user(user: dict | None) -> UserModel | None:
@@ -95,7 +126,8 @@ def _page_link(page: dict) -> dict:
 
 async def _context(request, __user__, __metadata__, __files__, wiki):
     user = await _user(__user__)
-    wikis = await chat_wikis(request, user, _chat_files(__metadata__, __files__))
+    files = await _all_chat_files(__metadata__, __files__, user.id if user else None)
+    wikis = await chat_wikis(request, user, files)
     if not wikis:
         raise ToolError('no wiki is selected in this chat or it is not readable')
     return user, _pick(wikis, wiki)
@@ -215,10 +247,10 @@ async def builtin_wiki_tools(request: Request, extra_params: dict) -> list:
     """Hook for ``utils/tools.get_builtin_tools``: the wiki tools if a readable wiki is picked."""
     try:
         metadata = extra_params.get('__metadata__') or {}
-        files = _chat_files(metadata, extra_params.get('__files__'))
+        user = await _user(extra_params.get('__user__'))
+        files = await _all_chat_files(metadata, extra_params.get('__files__'), user.id if user else None)
         if not selected_wiki_ids(files):
             return []
-        user = await _user(extra_params.get('__user__'))
         if not await chat_wikis(request, user, files):
             return []
         return list(WIKI_CHAT_TOOLS)

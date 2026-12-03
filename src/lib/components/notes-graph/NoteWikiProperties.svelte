@@ -283,7 +283,7 @@
 
 				<label class="pt-1 text-xs text-base-500" for="wiki-prop-status">{$i18n.t('Status')}</label>
 				<select id="wiki-prop-status" class={input} bind:value={draft.status} disabled={!canWrite}>
-					<option value="">{$i18n.t('Stable')} ({$i18n.t('default')})</option>
+					<option value="">{$i18n.t('Stable (default)')}</option>
 					{#each STATUSES as status}
 						<option value={status}>{statusLabel(status)}</option>
 					{/each}

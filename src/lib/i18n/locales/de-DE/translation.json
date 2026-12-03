@@ -91,7 +91,6 @@
 	"Confirmed by a machine": "Maschinell bestätigt",
 	"Content confirmed": "Inhalt bestätigt",
 	"Create note \"{{title}}\"": "Notiz „{{title}}“ anlegen",
-	"default": "Standard",
 	"Deprecated": "Veraltet",
 	"Depth": "Tiefe",
 	"Folder tree": "Ordnerbaum",
@@ -5413,5 +5412,6 @@
 	"{{count}} proposal(s) accepted.": "Vorschläge angenommen: {{count}}.",
 	"{{count}} proposal(s) rejected.": "Vorschläge abgelehnt: {{count}}.",
 	"{{count}} open wiki proposal(s)": "Offene Wiki-Vorschläge: {{count}}",
-	"Download the wiki as an OKF bundle (ZIP)": "Wiki als OKF-Bundle (ZIP) herunterladen"
+	"Download the wiki as an OKF bundle (ZIP)": "Wiki als OKF-Bundle (ZIP) herunterladen",
+	"Stable (default)": "Stabil (Standard)"
 }

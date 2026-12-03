@@ -10,6 +10,7 @@
 	import { getFolders } from '$lib/apis/folders';
 	import { searchKnowledgeBases, searchKnowledgeFiles } from '$lib/apis/knowledge';
 	import { searchNoteItems } from '$lib/components/notes-graph/chatPicker'; // fork:notes-graph
+	import { searchWikiItems } from '$lib/components/notes-graph/wikiPicker'; // fork:notes-graph
 	import { removeLastWordFromString, isValidHttpUrl, isYoutubeUrl, decodeString } from '$lib/utils';
 
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
@@ -74,14 +75,16 @@
 	let knowledgeItems = [];
 	let fileItems = [];
 	let noteItems = []; // fork:notes-graph
+	let wikiItems: any[] = []; // fork:notes-graph
 
-	$: items = [...folderItems, ...knowledgeItems, ...noteItems, ...fileItems];
+	$: items = [...folderItems, ...knowledgeItems, ...wikiItems, ...noteItems, ...fileItems]; // fork:notes-graph: wikiItems
 
 	const handleSearchInput = () => {
 		searchController?.abort();
 		knowledgeItems = [];
 		fileItems = [];
 		noteItems = [];
+		wikiItems = []; // fork:notes-graph
 		clearTimeout(searchDebounceTimer);
 		searchDebounceTimer = setTimeout(() => {
 			getItems();
@@ -107,6 +110,12 @@
 		searchNoteItems(query, signal).then((res) => {
 			if (!signal.aborted) noteItems = res;
 		});
+		// fork:notes-graph: wikis the user may read, as read-only wiki tools for the model
+		searchWikiItems(query, { all: $i18n.t('All wikis'), wiki: $i18n.t('Wiki') }, signal).then(
+			(res) => {
+				if (!signal.aborted) wikiItems = res;
+			}
+		);
 	};
 
 	$: folderItems = $folders
@@ -187,6 +196,8 @@
 					{$i18n.t('Knowledge')}
 				{:else if item?.type === 'note'}
 					{$i18n.t('Notes')}
+				{:else if item?.type === 'wiki'}
+					{$i18n.t('Wiki')}<!-- fork:notes-graph -->
 				{:else if item?.type === 'file'}
 					{$i18n.t('Files')}
 				{/if}

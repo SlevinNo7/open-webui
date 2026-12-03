@@ -38,6 +38,7 @@
 	import { copyToClipboard } from '$lib/utils';
 	import { downloadNote, createNoteHandler, groupNotes, setNoteDragData } from './utils';
 	import NotesGraphButton from '$lib/components/notes-graph/NotesGraphButton.svelte'; // fork:notes-graph
+	import NotesFolderTreeButton from '$lib/components/notes-graph/NotesFolderTreeButton.svelte'; // fork:notes-graph
 
 	import GarbageBin from '../icons/GarbageBin.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
@@ -846,6 +847,7 @@
 					</Dropdown>
 
 					<!-- fork:notes-graph -->
+					<NotesFolderTreeButton className={iconButton} />
 					<NotesGraphButton className={iconButton} />
 
 					<Dropdown align="end" closeOnSelect>

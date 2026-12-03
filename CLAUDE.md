@@ -104,3 +104,8 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 - `[[Wikilinks]]` sind in OKF keine Links. Beim Export werden sie zu relativen Markdown-Links
   (`paths.relative_link`), beim Import zurück.
 - Frontmatter wird mit dem YAML-1.2-Core-Schema gelesen (`no`, `on`, Datumswerte bleiben Strings).
+- Wiki im Chat (`notes_graph/wiki/chat.py`): Im `#`-Picker gewählte Wikis hängen als
+  `{type: 'wiki', id}` am Chat (`id: '*'` = alle lesbaren Wikis). Ein markierter Aufruf in
+  `utils/tools.get_builtin_tools` gibt dem Modell dann `list_wiki_pages`, `search_wiki`,
+  `read_wiki_page` (nur lesend, Rechte bei jedem Aufruf neu geprüft). „Ins Wiki übernehmen“ unter
+  Antworten ruft den Ingest-Endpunkt `POST /wiki/{id}/sources` mit `kind: 'chat'` auf.

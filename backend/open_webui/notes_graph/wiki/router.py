@@ -313,3 +313,10 @@ async def delete_wiki(
 from open_webui.notes_graph.wiki.agent.router import router as agent_router  # noqa: E402
 
 router.include_router(agent_router)
+
+# Ingest of sources (step 8): /{id}/sources...
+from open_webui.notes_graph.wiki.ingest.auto import install_event_sink  # noqa: E402
+from open_webui.notes_graph.wiki.ingest.router import router as ingest_router  # noqa: E402
+
+router.include_router(ingest_router)
+install_event_sink()

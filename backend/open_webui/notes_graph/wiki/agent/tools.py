@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from open_webui.notes_graph.wiki.agent.workspace import ToolError, WikiWorkspace
@@ -75,9 +76,26 @@ WRITE_TOOLS = [
 
 WRITE_TOOL_NAMES = {t['function']['name'] for t in WRITE_TOOLS}
 
+ToolHandler = Callable[[WikiWorkspace, dict], Awaitable[dict]]
+ToolCondition = Callable[[str | None, dict], bool]
 
-def tool_specs(read_only: bool = False) -> list[dict]:
-    return READ_TOOLS if read_only else READ_TOOLS + WRITE_TOOLS
+# Tools that other steps add for some jobs (e.g. reading the source of an ingest):
+# name -> (spec, handler, condition). ``condition(kind, job_input)`` says whether a job gets the tool.
+EXTRA_TOOLS: dict[str, tuple[dict, ToolHandler, ToolCondition]] = {}
+
+
+def register_tool(spec: dict, handler: ToolHandler, condition: ToolCondition) -> None:
+    EXTRA_TOOLS[spec['function']['name']] = (spec, handler, condition)
+
+
+def _extra_applies(name: str, kind: str | None, job_input: dict | None) -> bool:
+    entry = EXTRA_TOOLS.get(name)
+    return entry is not None and bool(entry[2](kind, job_input or {}))
+
+
+def tool_specs(read_only: bool = False, kind: str | None = None, job_input: dict | None = None) -> list[dict]:
+    specs = list(READ_TOOLS) if read_only else READ_TOOLS + WRITE_TOOLS
+    return specs + [spec for name, (spec, _, _) in EXTRA_TOOLS.items() if _extra_applies(name, kind, job_input)]
 
 
 def parse_arguments(raw: Any) -> dict:
@@ -94,7 +112,14 @@ def parse_arguments(raw: Any) -> dict:
     return value
 
 
-async def call_tool(workspace: WikiWorkspace, name: str, arguments: Any, read_only: bool = False) -> dict:
+async def call_tool(
+    workspace: WikiWorkspace,
+    name: str,
+    arguments: Any,
+    read_only: bool = False,
+    kind: str | None = None,
+    job_input: dict | None = None,
+) -> dict:
     """Runs one tool. Never raises for the model's mistakes: they come back as ``{'error': ...}``."""
     try:
         args = parse_arguments(arguments)
@@ -113,6 +138,8 @@ async def call_tool(workspace: WikiWorkspace, name: str, arguments: Any, read_on
             if not isinstance(pages, list):
                 pages = [pages]
             return await workspace.write_log(str(args.get('text') or ''), args.get('kind') or 'Update', pages)
+        if _extra_applies(name, kind, job_input):
+            return await EXTRA_TOOLS[name][1](workspace, args)
         raise ToolError(f'unknown tool: {name}')
     except ToolError as e:
         return {'error': str(e)}

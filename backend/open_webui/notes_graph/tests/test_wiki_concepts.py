@@ -15,7 +15,7 @@ from open_webui.models.notes import Notes, NoteUpdateForm
 from open_webui.notes_graph import hooks
 from open_webui.notes_graph.router import router
 from open_webui.notes_graph.wiki import concepts
-from open_webui.notes_graph.wiki.models import WikiForm, Wikis
+from open_webui.notes_graph.wiki.models import WikiForm, Wikis, WikiUpdateForm
 from open_webui.utils.auth import get_verified_user
 
 pytestmark = pytest.mark.asyncio(loop_scope='session')
@@ -176,9 +176,9 @@ async def test_edit_properties_creates_concept_and_logs_change(wiki_setup):
     assert body['staleness'] == 'fresh'
 
     changes = await Wikis.get_changes_by_note_id(note.id)
-    assert changes[0].actor == f'user:{wiki_setup["anna"].id}'
-    assert changes[0].before is None
-    assert changes[0].after['description'] == 'Relationale Datenbank'
+    assert changes[0].actor == f'human:{wiki_setup["anna"].id}'
+    assert changes[0].before['concept'] is None
+    assert changes[0].after['concept']['description'] == 'Relationale Datenbank'
 
     # Only sent fields change; null clears a field.
     async with client_for(wiki_setup['anna']) as client:
@@ -187,7 +187,7 @@ async def test_edit_properties_creates_concept_and_logs_change(wiki_setup):
     assert concept['stale_after'] is None
     assert concept['type'] == 'Concept'
     changes = await Wikis.get_changes_by_note_id(note.id)
-    assert changes[0].before['stale_after'] == stale
+    assert changes[0].before['concept']['stale_after'] == stale
 
 
 async def test_reader_may_look_but_not_change(wiki_setup):
@@ -274,3 +274,51 @@ async def test_path_collision_gets_a_suffix(wiki_setup, make_note):
     assert (await Wikis.get_concept_by_note_id(first.id)).path == 'doppelt'
     assert (await Wikis.get_concept_by_note_id(second.id)).path == 'doppelt-2'
     assert (await Wikis.get_concept_by_path(wiki.id, 'doppelt-2')).note_id == second.id
+
+
+# --------------------------------------------------------------------------- integration (W12)
+
+
+async def test_property_change_is_a_normal_wiki_change_and_can_be_undone(wiki_setup):
+    """Property edits record whole-note snapshots, so the wiki history can undo them."""
+    from open_webui.notes_graph.wiki.agent.workspace import undo_change
+
+    note = wiki_setup['shared']
+    async with client_for(wiki_setup['carla']) as client:
+        response = await client.post(f'/api/v1/notes-graph/notes/{note.id}/concept', json={'type': 'Guide'})
+    assert response.status_code == 200
+    change = (await Wikis.get_changes_by_note_id(note.id))[0]
+    assert change.after['title'] == 'PostgreSQL Grundlagen'
+    assert change.after['concept']['type'] == 'Guide'
+
+    revert = await undo_change(change, wiki_setup['carla'])
+    assert revert.action == 'revert'
+    concept = await Wikis.get_concept_by_note_id(note.id)
+    previous = (change.before or {}).get('concept')
+    assert (concept.type if concept else None) == (previous or {}).get('type')
+    assert (await Notes.get_note_by_id(note.id)).title == 'PostgreSQL Grundlagen'
+
+
+async def test_property_bar_offers_the_wiki_types(wiki_setup):
+    await Wikis.update_wiki_by_id(wiki_setup['wiki'].id, WikiUpdateForm(config={'types': ['Rezept', 'Zutat']}))
+    try:
+        async with client_for(wiki_setup['anna']) as client:
+            body = (await client.get(f'/api/v1/notes-graph/notes/{wiki_setup["shared"].id}/concept')).json()
+        assert body['wiki']['types'] == ['Rezept', 'Zutat']
+    finally:
+        await Wikis.update_wiki_by_id(wiki_setup['wiki'].id, WikiUpdateForm(config={'types': None}))
+
+
+async def test_properties_follow_the_wiki_feature_switch(wiki_setup):
+    from open_webui.notes_graph.wiki.settings import WikiGlobalSettings, set_global_settings
+
+    note = wiki_setup['shared']
+    await set_global_settings({'enabled': False})
+    try:
+        async with client_for(wiki_setup['anna']) as client:
+            assert (await client.get(f'/api/v1/notes-graph/notes/{note.id}/concept')).json() == {'wiki': None}
+            response = await client.post(f'/api/v1/notes-graph/notes/{note.id}/concept', json={'type': 'X'})
+            assert response.status_code == 403
+    finally:
+        for key in WikiGlobalSettings.model_fields:
+            await Wikis.delete_setting(key)

@@ -118,7 +118,8 @@ export type TrustTier = 'unverified' | 'machine-confirmed' | 'human-reviewed';
 export type NoteConceptInfo =
 	| { wiki: null }
 	| {
-			wiki: { id: string; name: string };
+			/** `types`: the wiki's page types (config.types), suggested in the property bar. */
+			wiki: { id: string; name: string; types?: string[] };
 			concept: WikiConcept | null;
 			trust_tier: TrustTier;
 			staleness: 'fresh' | 'stale' | 'malformed' | null;

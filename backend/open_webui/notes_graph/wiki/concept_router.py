@@ -5,14 +5,14 @@ Reading needs read access to the note, changing and confirming need write access
 exactly like editing the note itself.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.models.notes import Notes
 from open_webui.models.users import Users
-from open_webui.notes_graph.wiki import concepts
+from open_webui.notes_graph.wiki import access, concepts
 from open_webui.notes_graph.wiki.models import Wikis
 from open_webui.routers.notes import check_notes_access
 from open_webui.utils.access_control.notes import has_note_access
@@ -46,14 +46,27 @@ async def _with_names(result: dict, db) -> dict:
     return result
 
 
+async def _wiki_feature_on(request: Request, user, db) -> bool:
+    """Whether wikis are switched on and allowed for the user (``access.check_wiki_feature``)."""
+    try:
+        await access.check_wiki_feature(request, user, db)
+    except HTTPException:
+        return False
+    return True
+
+
 def _not_in_wiki():
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='This note is not part of a wiki')
 
 
 @router.get('/notes/{id}/concept')
-async def get_note_concept(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
-    """``{"wiki": null}`` for a note outside any wiki."""
+async def get_note_concept(
+    request: Request, id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
+    """``{"wiki": null}`` for a note outside any wiki, or when wikis are off for the user."""
     note = await _note(id, user, db, 'read')
+    if not await _wiki_feature_on(request, user, db):
+        return {'wiki': None}
     found = await concepts.find_wiki_for_note(note, db=db)
     if found is None:
         return {'wiki': None}
@@ -66,12 +79,14 @@ async def get_note_concept(id: str, user=Depends(get_verified_user), db: AsyncSe
 
 @router.post('/notes/{id}/concept')
 async def update_note_concept(
+    request: Request,
     id: str,
     form_data: concepts.ConceptPropertiesForm,
     user=Depends(get_verified_user),
     db: AsyncSession = Depends(get_async_session),
 ):
     note = await _note(id, user, db, 'write')
+    await access.check_wiki_feature(request, user, db)
     result = await concepts.update_properties(note, form_data, user, db=db)
     if result is None:
         raise _not_in_wiki()
@@ -79,8 +94,11 @@ async def update_note_concept(
 
 
 @router.post('/notes/{id}/concept/verify')
-async def verify_note_concept(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+async def verify_note_concept(
+    request: Request, id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     note = await _note(id, user, db, 'write')
+    await access.check_wiki_feature(request, user, db)
     result = await concepts.verify(note, user, db=db)
     if result is None:
         raise _not_in_wiki()

@@ -606,15 +606,19 @@ def _session(db):
 
 
 def _snapshot(note, concept: WikiConceptModel | None) -> dict:
+    """The note in the format of ``agent.workspace.snapshot`` (what undo restores), plus all pages."""
+    from open_webui.notes_graph.wiki.agent.workspace import _main_md, concept_snapshot
+
     data = note.data or {}
     return {
         'title': note.title,
+        'md': _main_md(note),
         'folder_id': note.folder_id,
+        'concept': concept_snapshot(concept),
         'pages': [
             {'id': page['id'], 'title': page.get('title'), 'md': (page.get('content') or {}).get('md') or ''}
             for page in data.get('pages') or []
         ],
-        'concept': concept.model_dump(exclude={'updated_at'}) if concept else None,
     }
 
 
@@ -759,7 +763,7 @@ async def _apply_notes(w: _Writer) -> None:  # noqa: C901
                     action=action,
                     before=before,
                     after=_snapshot(after_note, await Wikis.get_concept_by_note_id(note_id, db=db)),
-                    actor=f'user:{user.id}',
+                    actor=f'human:{user.id}',
                 ),
                 db=db,
             )
@@ -835,7 +839,7 @@ async def _apply_wiki_files(w: _Writer) -> None:  # noqa: C901
                 f'{summary["copy"]} copied, {summary["skip"]} skipped.'
             ),
             note_ids=list((w.result.get('notes') or {}).values()) or None,
-            actor=f'user:{w.user.id}',
+            actor=f'human:{w.user.id}',
         ),
         db=db,
     )

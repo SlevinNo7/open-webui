@@ -263,7 +263,7 @@
 						placeholder="Concept"
 					/>
 					<datalist id="wiki-prop-types">
-						{#each COMMON_TYPES as type}
+						{#each wiki?.wiki?.types?.length ? wiki.wiki.types : COMMON_TYPES as type}
 							<option value={type}></option>
 						{/each}
 					</datalist>

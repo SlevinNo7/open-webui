@@ -22,6 +22,8 @@ from open_webui.models.folders import Folders
 from open_webui.models.notes import NoteModel
 from open_webui.notes_graph.okf import model as okf
 from open_webui.notes_graph.okf import paths as okf_paths
+from open_webui.notes_graph.wiki import access
+from open_webui.notes_graph.wiki.settings import effective_config
 from open_webui.notes_graph.wiki.models import (
     WikiChangeForm,
     WikiConceptForm,
@@ -35,8 +37,6 @@ log = logging.getLogger(__name__)
 MAX_FOLDER_DEPTH = 64
 # Fields the property bar may change; everything else is managed by the wiki itself.
 EDITABLE_FIELDS = ('type', 'description', 'status', 'stale_after', 'sources')
-# Snapshot of a concept for wiki_change (before/after).
-SNAPSHOT_FIELDS = EDITABLE_FIELDS + ('generated', 'verified')
 
 
 class ConceptPropertiesForm(BaseModel):
@@ -83,22 +83,25 @@ async def find_wiki_for_folder(folder_id: str | None, db=None) -> tuple[WikiMode
     """The wiki whose root folder is ``folder_id`` or one of its ancestors.
 
     Returns the wiki and the folder names from below the root down to ``folder_id``
-    (empty when the folder is the root itself), or None.
+    (empty when the folder is the root itself), or None. The wiki lookup itself is
+    ``access.get_wiki_for_folder``, shared with the wiki API.
     """
+    folder = await Folders.get_folder_by_id(folder_id, db=db) if folder_id else None
+    if folder is None:
+        return None
+    wiki = await access.get_wiki_for_folder(folder, db)
+    if wiki is None:
+        return None
     names: list[str] = []
     seen: set[str] = set()
-    current = folder_id
-    while current and current not in seen and len(seen) < MAX_FOLDER_DEPTH:
-        seen.add(current)
-        wiki = await Wikis.get_wiki_by_root_folder_id(current, db=db)
-        if wiki is not None:
-            return wiki, list(reversed(names))
-        folder = await Folders.get_folder_by_id(current, db=db)
-        if folder is None:
+    current = folder
+    while current is not None and current.id != wiki.root_folder_id and current.id not in seen:
+        if len(seen) >= MAX_FOLDER_DEPTH:
             return None
-        names.append(folder.name)
-        current = folder.parent_id
-    return None
+        seen.add(current.id)
+        names.append(current.name)
+        current = await Folders.get_folder_by_id(current.parent_id, db=db) if current.parent_id else None
+    return wiki, list(reversed(names))
 
 
 async def find_wiki_for_note(note: NoteModel, db=None) -> tuple[WikiModel, list[str]] | None:
@@ -152,7 +155,8 @@ def describe(
     events = okf.current_events(fm)
     last = max(events, key=lambda e: e.at) if events else None
     return {
-        'wiki': {'id': wiki.id, 'name': wiki.name},
+        # ``types``: the wiki's page types (config.types), offered as suggestions in the property bar.
+        'wiki': {'id': wiki.id, 'name': wiki.name, 'types': list(effective_config(getattr(wiki, 'config', None)).types)},
         'concept': concept.model_dump() if concept else None,
         'trust_tier': okf.trust_tier(fm),
         'staleness': okf.staleness(fm, now=now),
@@ -168,12 +172,6 @@ def human_actor(user) -> str:
     return f'human:{handle}'
 
 
-def _snapshot(concept: WikiConceptModel | None) -> dict | None:
-    if concept is None:
-        return None
-    return {key: getattr(concept, key) for key in SNAPSHOT_FIELDS}
-
-
 async def _write(
     wiki: WikiModel,
     note: NoteModel,
@@ -183,7 +181,14 @@ async def _write(
     db=None,
     log_change: bool = True,
 ) -> WikiConceptModel:
-    """Upserts the concept (creating it with a default path) and logs a wiki_change."""
+    """Upserts the concept (creating it with a default path) and logs a wiki_change.
+
+    The change records whole-note snapshots (``agent.workspace.snapshot``), like every other
+    wiki change, so the history and undo treat property edits like page edits.
+    """
+    from open_webui.notes_graph.wiki.agent.workspace import snapshot
+
+    before_state = await snapshot(note.id, db=db) if log_change else None
     before = await Wikis.get_concept_by_note_id(note.id, db=db)
     if before is not None and before.wiki_id != wiki.id:
         before = None  # moved in from another wiki: start over with a path in this one
@@ -206,8 +211,8 @@ async def _write(
             WikiChangeForm(
                 note_id=note.id,
                 action='update',
-                before=_snapshot(before),
-                after=_snapshot(after),
+                before=before_state,
+                after=await snapshot(note.id, db=db),
                 actor=actor,
             ),
             db=db,
@@ -224,7 +229,7 @@ async def update_properties(
         return None
     wiki, folder_names = found
     values = form.model_dump(exclude_unset=True, include=set(EDITABLE_FIELDS))
-    concept = await _write(wiki, note, folder_names, values, f'user:{user.id}', db=db)
+    concept = await _write(wiki, note, folder_names, values, f'human:{user.id}', db=db)
     return wiki, concept
 
 
@@ -238,7 +243,7 @@ async def verify(note: NoteModel, user, db=None, now: dt.datetime | None = None)
     events = okf.as_list(current.verified) if current is not None and current.wiki_id == wiki.id else []
     events = [e for e in events if isinstance(e, dict)]
     events.append({'by': human_actor(user), 'at': okf.format_timestamp(now)})
-    concept = await _write(wiki, note, folder_names, {'verified': events}, f'user:{user.id}', db=db)
+    concept = await _write(wiki, note, folder_names, {'verified': events}, f'human:{user.id}', db=db)
     return wiki, concept
 
 
@@ -270,4 +275,4 @@ async def mark_generated_by_human(note: NoteModel, user, db=None, now: dt.dateti
         return None
     wiki, folder_names = found
     generated = {'by': human_actor(user), 'at': okf.format_timestamp(now)}
-    return await _write(wiki, note, folder_names, {'generated': generated}, f'user:{user.id}', db=db, log_change=False)
+    return await _write(wiki, note, folder_names, {'generated': generated}, f'human:{user.id}', db=db, log_change=False)

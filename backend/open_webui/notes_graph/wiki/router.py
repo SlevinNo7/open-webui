@@ -42,8 +42,10 @@ class WikiResponse(BaseModel):
     root_folder_id: str
     folder_name: str | None = None
     name: str
-    # Configuration with defaults filled in; ``model`` falls back to the admin's default model.
+    # Configuration with defaults filled in; ``config.model`` is None when the wiki uses the default.
     config: dict
+    # The model the wiki runs with: its own, else the admin's default model.
+    model: str | None = None
     permission: access.Permission
     created_at: int
     updated_at: int
@@ -89,10 +91,12 @@ async def _response(
     wiki: WikiModel, permission: access.Permission, settings: WikiGlobalSettings, db: AsyncSession
 ) -> WikiResponse:
     folder = await Folders.get_folder_by_id(wiki.root_folder_id, db=db)
+    config = effective_config(wiki.config)
     return WikiResponse(
         **wiki.model_dump(exclude={'config'}),
         folder_name=folder.name if folder else None,
-        config=effective_config(wiki.config, settings).model_dump(),
+        config=config.model_dump(),
+        model=config.model or settings.default_model,
         permission=permission,
     )
 

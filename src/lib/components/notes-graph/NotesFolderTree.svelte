@@ -16,6 +16,8 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { buildTree, draggedNoteId, expandedTreeFolders, type TreeNode } from './folderTree';
+	import WikiFolderButton from './wiki/WikiFolderButton.svelte';
+	import { loadWikis } from './wiki/wikiStore';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const { goto, active } = getPageContext();
@@ -29,13 +31,17 @@
 
 	$: built = tree ? buildTree(tree.folders, tree.notes) : null;
 	$: noteFolder = new Map((tree?.notes ?? []).map((note) => [note.id, note.folder_id]));
+	$: folderParents = new Map((tree?.folders ?? []).map((folder) => [folder.id, folder.parent_id]));
 
 	const load = async () => {
 		controller?.abort();
 		controller = new AbortController();
 		const { signal } = controller;
 		try {
-			const result = await getNotesTree(localStorage.token, signal);
+			const [result] = await Promise.all([
+				getNotesTree(localStorage.token, signal),
+				loadWikis(localStorage.token)
+			]);
 			if (signal.aborted) return;
 			tree = result;
 			error = '';
@@ -173,6 +179,7 @@
 				{/if}
 				<span class="min-w-0 flex-1 truncate" title={node.folder.name}>{node.folder.name}</span>
 			</button>
+			<WikiFolderButton folder={node.folder} parents={folderParents} />
 			{#if node.folder.write}
 				<button
 					type="button"

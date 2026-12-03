@@ -2,6 +2,7 @@
 	// fork:notes-graph – backlinks and unlinked mentions of the open note.
 	// Self-contained: NoteEditor only places this button next to its comments button.
 	import { getContext, onDestroy } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Link from '$lib/components/icons/Link.svelte';
@@ -9,6 +10,7 @@
 		getLocalNotesGraph,
 		getNoteBacklinks,
 		getNoteMentions,
+		linkNoteMentions,
 		type NoteReference,
 		type NotesGraph
 	} from '$lib/apis/notes-graph';
@@ -78,6 +80,22 @@
 		localGraph = null;
 		loadGraph(graphKey);
 	}
+
+	let linking: string | null = null;
+
+	// Rewrites the other note's page so its mentions become links; it then moves to Backlinks.
+	const linkMention = async (reference: NoteReference) => {
+		const key = reference.note_id + reference.page_id;
+		linking = key;
+		try {
+			await linkNoteMentions(localStorage.token, noteId, reference.note_id, reference.page_id);
+			mentions = (mentions ?? []).filter((item) => item.note_id + item.page_id !== key);
+			await loadBacklinks(noteId);
+		} catch (e) {
+			toast.error(String(e));
+		}
+		linking = null;
+	};
 
 	const open = (reference: NoteReference) => {
 		show = false;
@@ -224,24 +242,43 @@
 					</div>
 				{/if}
 				{#each mentions as reference (reference.note_id + reference.page_id)}
-					<button
-						type="button"
-						class="block w-full rounded-xl px-2 py-2 text-left transition hover:bg-base-50 dark:hover:bg-base-850"
-						on:click={() => open(reference)}
+					<div
+						class="group flex items-start gap-1 rounded-xl transition hover:bg-base-50 dark:hover:bg-base-850"
 					>
-						<div class="truncate text-sm font-medium">
-							{reference.title}
-							{#if reference.page_title}
-								<span class="font-normal text-base-500"> › {reference.page_title}</span>
+						<button
+							type="button"
+							class="block min-w-0 flex-1 px-2 py-2 text-left"
+							on:click={() => open(reference)}
+						>
+							<div class="truncate text-sm font-medium">
+								{reference.title}
+								{#if reference.page_title}
+									<span class="font-normal text-base-500"> › {reference.page_title}</span>
+								{/if}
+								{#if reference.occurrences > 1}
+									<span class="ml-1 text-xs font-normal text-base-500"
+										>×{reference.occurrences}</span
+									>
+								{/if}
+							</div>
+							{#if reference.snippet}
+								<div class="mt-0.5 line-clamp-2 text-xs text-base-500">{reference.snippet}</div>
 							{/if}
-							{#if reference.occurrences > 1}
-								<span class="ml-1 text-xs font-normal text-base-500">×{reference.occurrences}</span>
-							{/if}
-						</div>
-						{#if reference.snippet}
-							<div class="mt-0.5 line-clamp-2 text-xs text-base-500">{reference.snippet}</div>
+						</button>
+						{#if reference.writable}
+							<button
+								type="button"
+								class="mt-1.5 mr-1.5 shrink-0 rounded-lg px-2 py-1 text-xs text-base-600 transition hover:bg-base-100 hover:text-base-900 disabled:opacity-50 dark:text-base-300 dark:hover:bg-base-800 dark:hover:text-base-100"
+								disabled={linking !== null}
+								title={$i18n.t('Turn the mentions in this note into links')}
+								on:click={() => linkMention(reference)}
+							>
+								{linking === reference.note_id + reference.page_id
+									? $i18n.t('Linking...')
+									: $i18n.t('Create link')}
+							</button>
 						{/if}
-					</button>
+					</div>
 				{/each}
 			{/if}
 		</div>

@@ -34,6 +34,12 @@ const generateUserColor = () => {
 	return USER_COLORS[Math.floor(Math.random() * USER_COLORS.length)];
 };
 
+// fork:notes-graph – notes render their Markdown with [[wikilinks]] and footnotes.
+let markdownToHtml = (md: string) => marked.parse(md, { async: false }) as string;
+export const setCollaborationMarkdownRenderer = (render: (md: string) => string) => {
+	markdownToHtml = render;
+};
+
 export type EditorContentGetter = () => {
 	md: string;
 	html: string;
@@ -388,7 +394,7 @@ class DocumentSession {
 										data.content
 											? data.content.json ||
 													data.content.html ||
-													marked.parse(data.content.md ?? '', { async: false })
+													markdownToHtml(data.content.md ?? '') // fork:notes-graph
 											: this.initialContent
 									);
 									return;

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 import uuid
 
 import pytest
@@ -470,3 +471,42 @@ async def test_event_sink_triggers_sync(world, model, monkeypatch):
     Event.data = None
     await auto.WikiIngestEventSink().handle_event(object(), Event())
     assert seen == ['kb-1']
+
+
+def test_subscribing_stores_the_subscription_time():
+    from open_webui.notes_graph.wiki.settings import WikiConfigPatch
+
+    # Not touched by patches without knowledge_ids.
+    assert auto.subscription_changes({}, WikiConfigPatch(description='x')) == {}
+    assert auto.subscription_changes({}, None) == {}
+
+    before = int(time.time())
+    changes = auto.subscription_changes({}, WikiConfigPatch(knowledge_ids=['kb-1']))
+    assert set(changes['knowledge_since']) == {'kb-1'} and changes['knowledge_since']['kb-1'] >= before
+
+    # Known subscriptions keep their time, removed ones go, new ones start now.
+    stored = {'knowledge_since': {'kb-1': 100, 'kb-2': 200}}
+    changes = auto.subscription_changes(stored, WikiConfigPatch(knowledge_ids=['kb-1', 'kb-3']))
+    assert changes['knowledge_since']['kb-1'] == 100 and 'kb-2' not in changes['knowledge_since']
+    assert changes['knowledge_since']['kb-3'] >= before
+    assert auto.subscription_changes(stored, WikiConfigPatch(knowledge_ids=['kb-1', 'kb-2'])) == {}
+
+
+async def test_first_file_after_subscribing_is_ingested(world, model):
+    """Regression: the sync started by the first new file used to store the subscription time
+    itself, so that file counted as already there and was skipped."""
+    from open_webui.notes_graph.wiki.settings import WikiConfigPatch
+
+    dana = world['dana']
+    knowledge = await Knowledges.insert_new_knowledge(dana.id, KnowledgeForm(name='Abo neu', description=''))
+    _, wiki = await new_wiki(dana, 'Abo später')
+    # What the wiki API stores when the knowledge base is subscribed.
+    since = auto.subscription_changes(wiki.config, WikiConfigPatch(knowledge_ids=[knowledge.id]))['knowledge_since']
+    since = {knowledge.id: since[knowledge.id] - 1}  # knowledge_file.created_at has second resolution
+    await Wikis.update_wiki_by_id(
+        wiki.id, WikiUpdateForm(config={'knowledge_ids': [knowledge.id], 'knowledge_since': since})
+    )
+    new = await make_file(dana, 'erste.txt', 'Erste neue Datei')
+    await Knowledges.add_file_to_knowledge_by_id(knowledge.id, new.id, dana.id)
+    wiki = await Wikis.get_wiki_by_id(wiki.id)
+    assert await auto.pending_files(wiki, dana) == [(knowledge.id, new.id)]

@@ -11,6 +11,7 @@ import { getSuggestionRenderer } from '$lib/components/common/RichTextInput/sugg
 import { createNewNote } from '$lib/apis/notes';
 import { suggestNotes, type NoteSuggestion } from '$lib/apis/notes-graph';
 import WikiLinkSuggestionList from './WikiLinkSuggestionList.svelte';
+import { parseWikiLinkQuery } from './wikiLinkSyntax';
 
 export type WikiLinkAttributes = {
 	noteId: string | null;
@@ -42,16 +43,7 @@ export const wikiLinkText = (attrs: Partial<WikiLinkAttributes>) =>
 const displayText = (attrs: Partial<WikiLinkAttributes>) =>
 	attrs.alias || (attrs.pageTitle ? `${attrs.title} › ${attrs.pageTitle}` : attrs.title) || '';
 
-// Parses the text typed after `[[`: `Title#Page|Alias`.
-export const parseWikiLinkQuery = (query: string) => {
-	const [target, ...aliasParts] = query.split('|');
-	const [title, ...pageParts] = target.split('#');
-	return {
-		title: title.trim(),
-		pageTitle: pageParts.length ? pageParts.join('#').trim() : null,
-		alias: aliasParts.length ? aliasParts.join('|').trim() || null : null
-	};
-};
+export { parseWikiLinkQuery };
 
 const normalize = (title: string) =>
 	title.normalize('NFC').toLocaleLowerCase().split(/\s+/).join(' ').trim();

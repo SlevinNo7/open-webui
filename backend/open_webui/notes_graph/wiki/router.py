@@ -224,6 +224,7 @@ async def create_wiki(
     # there even without the defaults of this module.
     config = _validated(stored, settings).model_dump(exclude_none=True)
     config.update(schedule_owner_changes(form.config, user))
+    config.update(subscription_changes(None, form.config))
     try:
         wiki = await Wikis.insert_new_wiki(
             user.id,
@@ -285,6 +286,7 @@ async def update_wiki(
         changes, stored = _apply_patch(wiki.config, form.config)
         _validated(stored, settings)
         changes = {**changes, **schedule_owner_changes(form.config, user)} if changes else changes
+        changes = {**changes, **subscription_changes(wiki.config, form.config)} if changes else changes
         if changes:
             update.config = changes
     updated = await Wikis.update_wiki_by_id(id, update, db=db)
@@ -321,7 +323,7 @@ from open_webui.notes_graph.wiki.agent.router import router as agent_router  # n
 router.include_router(agent_router)
 
 # Ingest of sources (step 8): /{id}/sources...
-from open_webui.notes_graph.wiki.ingest.auto import install_event_sink  # noqa: E402
+from open_webui.notes_graph.wiki.ingest.auto import install_event_sink, subscription_changes  # noqa: E402
 from open_webui.notes_graph.wiki.ingest.router import router as ingest_router  # noqa: E402
 
 router.include_router(ingest_router)

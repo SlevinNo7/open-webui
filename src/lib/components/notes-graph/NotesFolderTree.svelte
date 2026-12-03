@@ -16,6 +16,8 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { buildTree, draggedNoteId, expandedTreeFolders, type TreeNode } from './folderTree';
+	import { getWikis, type WikiSummary } from '$lib/apis/notes-graph/wikiIngest';
+	import WikiSourceModal from './WikiSourceModal.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const { goto, active } = getPageContext();
@@ -26,6 +28,10 @@
 	let error = '';
 	let controller: AbortController | null = null;
 	let dropTarget: string | null = null;
+	// Wikis by root folder (W8: "Quelle hinzufügen" at the wiki's folder).
+	let wikis = new Map<string, WikiSummary>();
+	let sourceWiki: WikiSummary | null = null;
+	let showSource = false;
 
 	$: built = tree ? buildTree(tree.folders, tree.notes) : null;
 	$: noteFolder = new Map((tree?.notes ?? []).map((note) => [note.id, note.folder_id]));
@@ -39,6 +45,10 @@
 			if (signal.aborted) return;
 			tree = result;
 			error = '';
+			// Wikis are optional: without the feature the call fails and no folder is a wiki.
+			getWikis(localStorage.token)
+				.then((list) => (wikis = new Map(list.map((wiki) => [wiki.root_folder_id, wiki]))))
+				.catch(() => (wikis = new Map()));
 		} catch (e) {
 			if (signal.aborted) return;
 			error = `${e}`;
@@ -184,6 +194,20 @@
 					<FileNavIcon name="plus" size={12} />
 				</button>
 			{/if}
+			{#if wikis.get(node.folder.id)?.permission === 'write'}
+				<button
+					type="button"
+					class="hidden size-5 shrink-0 items-center justify-center rounded-md text-base-400 hover:text-base-700 group-hover:flex focus-visible:flex dark:hover:text-base-200"
+					aria-label={$i18n.t('Add source to {{name}}', { name: node.folder.name })}
+					title={$i18n.t('Add source to {{name}}', { name: node.folder.name })}
+					on:click={() => {
+						sourceWiki = wikis.get(node.folder.id) ?? null;
+						showSource = true;
+					}}
+				>
+					<FileNavIcon name="spark" size={12} />
+				</button>
+			{/if}
 			{#if node.count}
 				<span class="shrink-0 text-xs tabular-nums text-base-400 group-hover:hidden"
 					>{node.count}</span
@@ -202,6 +226,17 @@
 		{/if}
 	</li>
 {/snippet}
+
+{#if sourceWiki}
+	<WikiSourceModal
+		bind:show={showSource}
+		wiki={sourceWiki}
+		onChanged={async () => {
+			if (sourceWiki) await refreshFolderChatLists(sourceWiki.root_folder_id);
+			scheduleReload();
+		}}
+	/>
+{/if}
 
 <nav
 	data-notes-tree

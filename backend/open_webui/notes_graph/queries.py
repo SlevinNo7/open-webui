@@ -12,6 +12,7 @@ from open_webui.models.notes import Note, normalize_pages
 from open_webui.models.tags import Tags
 from open_webui.notes_graph.models import NoteLink
 from open_webui.notes_graph.parser import WIKILINK_PATTERN, normalize_title
+from open_webui.notes_graph.rewrite import markdown_mention_spans
 from open_webui.notes_graph.service import get_group_ids, readable_by
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -86,14 +87,8 @@ async def get_backlinks(note: Note, viewer_id: str, db: AsyncSession) -> list[di
 
 
 def _mention_spans(md: str, title: str) -> list[tuple[int, int]]:
-    """Places where ``title`` appears as a whole word outside of wikilinks."""
-    linked = [(match.start(), match.end()) for match in WIKILINK_PATTERN.finditer(md)]
-    pattern = re.compile(r'(?<!\w)' + re.escape(title) + r'(?!\w)', re.IGNORECASE)
-    return [
-        (match.start(), match.end())
-        for match in pattern.finditer(md)
-        if not any(start <= match.start() < end for start, end in linked)
-    ]
+    """Places where ``title`` appears as a whole word outside of wikilinks and code."""
+    return markdown_mention_spans(md, title)
 
 
 async def get_unlinked_mentions(note: Note, viewer_id: str, db: AsyncSession, limit: int = 50) -> list[dict]:

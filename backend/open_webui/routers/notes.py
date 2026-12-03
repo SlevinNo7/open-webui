@@ -624,6 +624,9 @@ async def update_note_by_id(
         previous = note
         note = await Notes.update_note_by_id(id, form_data, db=db)
         await close_changed_note_documents(previous, note)
+        from open_webui.notes_graph import hooks as notes_graph_hooks  # fork:notes-graph
+
+        await notes_graph_hooks.on_note_edited(previous, note, user.id)
 
         pinned_note_ids = await Notes.get_pinned_note_ids(user.id, db=db)
         note.is_pinned = note.id in pinned_note_ids

@@ -454,6 +454,9 @@ async def lifespan(app: FastAPI):
     from open_webui.utils.automations import scheduler_worker_loop
 
     app.state.scheduler_worker_loop = asyncio.create_task(scheduler_worker_loop(app))
+    from open_webui.notes_graph.wiki.lint import scheduler as wiki_scheduler  # fork:notes-graph
+
+    app.state.wiki_scheduler = wiki_scheduler.start(app)  # fork:notes-graph: scheduled wiki lint
 
     if await Config.get('models.base_models_cache'):
         try:

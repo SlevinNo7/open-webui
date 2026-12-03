@@ -1077,6 +1077,8 @@
 		)
 			return null;
 		if (!internal && event.target.closest('[data-composer-id]')) return null;
+		// fork:notes-graph: the notes folder tree takes note drops itself
+		if (!internal && event.target.closest('[data-notes-tree]')) return null;
 		const group = event.target.closest<HTMLElement>('[data-panel-group]');
 		const panel = event.target.closest('#controls-container');
 		const main = !group && !panel;

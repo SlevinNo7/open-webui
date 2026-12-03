@@ -21,6 +21,8 @@ export type NoteReference = {
 	occurrences: number;
 	snippet?: string | null;
 	updated_at: number;
+	// Unlinked mentions only: whether the viewer may turn them into links.
+	writable?: boolean;
 };
 
 export type GraphNode = {
@@ -75,6 +77,15 @@ export const getNoteBacklinks = (token: string, id: string) =>
 export const getNoteMentions = (token: string, id: string, limit = 50) =>
 	request<NoteReference[]>(token, `/notes/${encodeURIComponent(id)}/mentions`, { limit });
 
+// Turns the mentions of note `id` in one page of another note into [[wikilinks]].
+export const linkNoteMentions = (token: string, id: string, sourceNoteId: string, pageId: string) =>
+	request<{ status: string; linked: number }>(
+		token,
+		`/notes/${encodeURIComponent(id)}/mentions/link`,
+		{},
+		{ method: 'POST', body: JSON.stringify({ source_note_id: sourceNoteId, page_id: pageId }) }
+	);
+
 export const getNotesGraph = (token: string, includeUnresolved = true) =>
 	request<NotesGraph>(token, '/graph', { include_unresolved: includeUnresolved });
 
@@ -91,3 +102,68 @@ export const getLocalNotesGraph = (
 
 export const reindexNotesGraph = (token: string) =>
 	request<{ status: string; notes: number }>(token, '/reindex', {}, { method: 'POST' });
+
+// OKF properties of a note in a wiki (property bar in the note editor)
+
+export type WikiConceptSource = { resource: string; title?: string; accessed?: string };
+
+export type WikiConcept = {
+	note_id: string;
+	wiki_id: string;
+	path: string;
+	type?: string | null;
+	description?: string | null;
+	status?: string | null;
+	superseded_by?: string | null;
+	resource?: string | null;
+	/** Epoch seconds. */
+	stale_after?: number | null;
+	generated?: { by?: string; at?: string } | null;
+	verified?: { by?: string; at?: string }[] | { by?: string; at?: string } | null;
+	sources?: WikiConceptSource[] | null;
+	updated_at: number;
+};
+
+export type TrustTier = 'unverified' | 'machine-confirmed' | 'human-reviewed';
+
+export type NoteConceptInfo =
+	| { wiki: null }
+	| {
+			/** `types`: the wiki's page types (config.types), suggested in the property bar. */
+			wiki: { id: string; name: string; types?: string[] };
+			concept: WikiConcept | null;
+			trust_tier: TrustTier;
+			staleness: 'fresh' | 'stale' | 'malformed' | null;
+			effective_status: string;
+			last_verified: { by: string; at: string } | null;
+			can_write: boolean;
+			/** Display names of `human:<user id>` actors. */
+			actor_names?: Record<string, string>;
+	  };
+
+export type NoteConceptUpdate = Partial<{
+	type: string | null;
+	description: string | null;
+	status: string | null;
+	stale_after: number | null;
+	sources: WikiConceptSource[] | null;
+}>;
+
+export const getNoteConcept = (token: string, id: string, signal?: AbortSignal) =>
+	request<NoteConceptInfo>(token, `/notes/${encodeURIComponent(id)}/concept`, {}, {}, signal);
+
+export const updateNoteConcept = (token: string, id: string, changes: NoteConceptUpdate) =>
+	request<NoteConceptInfo>(
+		token,
+		`/notes/${encodeURIComponent(id)}/concept`,
+		{},
+		{ method: 'POST', body: JSON.stringify(changes) }
+	);
+
+export const verifyNoteConcept = (token: string, id: string) =>
+	request<NoteConceptInfo>(
+		token,
+		`/notes/${encodeURIComponent(id)}/concept/verify`,
+		{},
+		{ method: 'POST' }
+	);

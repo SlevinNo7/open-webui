@@ -217,7 +217,7 @@ async def _await_model(coro: Awaitable, event: asyncio.Event, deadline: float) -
 async def _loop(request, job: WikiJobModel, wiki: WikiModel, user, workspace, config, completion, event, state):
     read_only = job.kind in READ_ONLY_KINDS
     messages = build_messages(wiki, job, config)
-    tools = tool_specs(read_only)
+    tools = tool_specs(read_only, job.kind, job.input)
     deadline = time.monotonic() + config['job_timeout']
 
     for _ in range(config['max_steps']):
@@ -261,7 +261,9 @@ async def _loop(request, job: WikiJobModel, wiki: WikiModel, user, workspace, co
                 raise _Stop('cancelled')
             function = call.get('function') or {}
             name = function.get('name') or ''
-            result = await call_tool(workspace, name, function.get('arguments'), read_only=read_only)
+            result = await call_tool(
+                workspace, name, function.get('arguments'), read_only=read_only, kind=job.kind, job_input=job.input
+            )
             state['tool_calls'].append({'name': name, 'error': result.get('error')})
             messages.append(
                 {

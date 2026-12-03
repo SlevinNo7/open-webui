@@ -128,3 +128,8 @@ async def reindex(user=Depends(get_admin_user), db: AsyncSession = Depends(get_a
 from open_webui.notes_graph.wiki import import_router as _wiki_import_router  # noqa: E402
 
 router.include_router(_wiki_import_router.router)
+
+# OKF properties of wiki notes (property bar in the note editor)
+from open_webui.notes_graph.wiki.concept_router import router as _concept_router  # noqa: E402
+
+router.include_router(_concept_router)

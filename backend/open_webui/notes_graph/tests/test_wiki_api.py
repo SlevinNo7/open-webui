@@ -316,8 +316,10 @@ async def test_models_must_be_allowed(api, world, make_user):
     assert (await client.post('/create', {'folder_id': folder.id, 'config': {'model': 'm9'}})).status_code == 400
     wiki = (await client.post('/create', {'folder_id': folder.id})).json()
     # No model set: the admin's default model.
-    assert wiki['config']['model'] == 'm1'
-    assert (await client.post(f'/{wiki["id"]}/update', {'config': {'model': 'm2'}})).json()['config']['model'] == 'm2'
+    assert wiki['config']['model'] is None
+    assert wiki['model'] == 'm1'
+    updated = (await client.post(f'/{wiki["id"]}/update', {'config': {'model': 'm2'}})).json()
+    assert updated['config']['model'] == 'm2' and updated['model'] == 'm2'
     assert (await client.post(f'/{wiki["id"]}/update', {'config': {'model': 'm9'}})).status_code == 400
 
 

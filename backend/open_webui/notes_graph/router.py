@@ -10,6 +10,7 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.models.notes import Notes
 from open_webui.notes_graph import NOTES_GRAPH_VERSION, queries, service, tree
+from open_webui.notes_graph.wiki.router import router as wiki_router
 from open_webui.routers.folders import check_folders_permission
 from open_webui.routers.notes import check_notes_access
 from open_webui.utils.access_control.notes import has_note_access
@@ -17,6 +18,8 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
+# LLM wiki: /api/v1/notes-graph/wiki/...
+router.include_router(wiki_router, prefix='/wiki')
 
 
 async def _readable_note(id: str, user, db: AsyncSession):

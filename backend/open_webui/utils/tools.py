@@ -988,6 +988,10 @@ async def get_builtin_tools(
     ):
         builtin_functions.append(notify)
 
+    from open_webui.notes_graph.wiki.chat import builtin_wiki_tools  # fork:notes-graph
+
+    builtin_functions.extend(await builtin_wiki_tools(request, extra_params))  # fork:notes-graph
+
     if getattr(request.state, 'internal', False) is True or getattr(request.state, 'subagent', False) is True:
         from open_webui.utils.subagents import MUTATING_MEMORY_TOOLS
 

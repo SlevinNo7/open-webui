@@ -36,6 +36,17 @@
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
+	// fork:notes-graph – [[wikilinks]] with autocompletion
+	import { WikiLink } from '$lib/components/notes-graph/WikiLink';
+	import NoteLinksMenu from '$lib/components/notes-graph/NoteLinksMenu.svelte';
+	import NoteWikiProperties from '$lib/components/notes-graph/NoteWikiProperties.svelte';
+
+	import WikiNoteHistoryButton from '$lib/components/notes-graph/wiki/WikiNoteHistoryButton.svelte'; // fork:notes-graph
+	const wikiLink = WikiLink.configure({
+		i18n,
+		onOpen: (noteId, pageId) => goto(`/notes/${noteId}${pageId ? `?page=${pageId}` : ''}`)
+	});
+
 	import { marked } from 'marked';
 	import { toast } from 'svelte-sonner';
 	import { equalEditorJSON } from '$lib/utils/editorJson';
@@ -1279,6 +1290,16 @@ ${content}
 									{/if}
 								{/if}
 
+								<!-- fork:notes-graph: wiki history and proposals of this note -->
+								<WikiNoteHistoryButton noteId={note.id} />
+
+								<!-- fork:notes-graph: backlinks and unlinked mentions -->
+								<NoteLinksMenu
+									noteId={note.id}
+									onOpen={(noteId, pageId) =>
+										goto(`/notes/${noteId}${pageId ? `?page=${pageId}` : ''}`)}
+								/>
+
 								{#if commentsEnabled}
 									<Dropdown
 										show={!!currentNoteComments}
@@ -1476,6 +1497,9 @@ ${content}
 						</div>
 					</div>
 
+					<!-- fork:notes-graph: OKF properties of wiki notes -->
+					<NoteWikiProperties noteId={note.id} />
+
 					{#if previousPage}
 						<div
 							role="status"
@@ -1584,6 +1608,7 @@ ${content}
 											id={`note-${note.id}-${renderedPage.id}`}
 											className="input-prose-sm ps-4 pe-0.5 pt-2 flex-1 min-h-[12rem]"
 											json={true}
+											extensions={[wikiLink]}
 											bind:value={renderedPage.content.json}
 											html={editorHtml}
 											documentId={activeDocumentId}

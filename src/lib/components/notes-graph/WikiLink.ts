@@ -11,6 +11,7 @@ import { getSuggestionRenderer } from '$lib/components/common/RichTextInput/sugg
 import { createNewNote } from '$lib/apis/notes';
 import { suggestNotes, type NoteSuggestion } from '$lib/apis/notes-graph';
 import WikiLinkSuggestionList from './WikiLinkSuggestionList.svelte';
+import { InlineTags } from './InlineTags';
 
 export type WikiLinkAttributes = {
 	noteId: string | null;
@@ -99,6 +100,11 @@ export const WikiLink = Node.create<WikiLinkOptions>({
 
 	addOptions() {
 		return { i18n: null, onOpen: () => {} };
+	},
+
+	// Comes along with wikilinks, so the editor needs no further change for #tag highlighting.
+	addExtensions() {
+		return [InlineTags];
 	},
 
 	addAttributes() {

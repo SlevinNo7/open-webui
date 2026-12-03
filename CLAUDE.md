@@ -124,3 +124,9 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
   `utils/tools.get_builtin_tools` gibt dem Modell dann `list_wiki_pages`, `search_wiki`,
   `read_wiki_page` (nur lesend, Rechte bei jedem Aufruf neu geprüft). „Ins Wiki übernehmen“ unter
   Antworten ruft den Ingest-Endpunkt `POST /wiki/{id}/sources` mit `kind: 'chat'` auf.
+
+- Lint (`notes_graph/wiki/lint/`): regelbasierte Prüfungen ohne KI, optional ein KI-Durchlauf als
+  `wiki_job` vom Typ `lint`; der Bericht landet als Seite „Prüfbericht“ (`pruefbericht`) im Wiki.
+  Zeitpläne startet eine Schleife aus dem Lifespan; nur der Worker mit der Sperre
+  `lock:wiki_scheduler` in `wiki_settings` arbeitet. `WIKI_SCHEDULER=false` hält einen Worker
+  heraus, `WIKI_SCHEDULER_POLL_INTERVAL` (Sekunden, Standard 60) setzt den Takt.

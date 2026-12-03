@@ -20,6 +20,8 @@ class NoteLink(Base):
     # NULL while the link points at a title no readable note carries yet.
     target_note_id = Column(Text, nullable=True)
     target_page_id = Column(Text, nullable=True)
+    # Page title written after '#', kept so the page resolves once the target exists.
+    target_page_title = Column(Text, nullable=True)
     target_title = Column(Text, nullable=False)
     # Normalized title used to resolve links written without a note id.
     target_key = Column(Text, nullable=False)
@@ -42,8 +44,19 @@ class NoteLinkModel(BaseModel):
     source_page_id: str = 'main'
     target_note_id: Optional[str] = None
     target_page_id: Optional[str] = None
+    target_page_title: Optional[str] = None
     target_title: str
     target_key: str
     alias: Optional[str] = None
     occurrences: int = 1
     created_at: int
+
+
+class NoteGraphMeta(Base):
+    """Small key-value store of the notes graph, e.g. which index version is built."""
+
+    __tablename__ = 'note_graph_meta'
+
+    key = Column(Text, primary_key=True)
+    value = Column(Text, nullable=True)
+    updated_at = Column(BigInteger, nullable=False)

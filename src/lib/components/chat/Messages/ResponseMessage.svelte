@@ -65,6 +65,7 @@
 	import { fade } from 'svelte/transition';
 	import { flyAndScale } from '$lib/utils/transitions';
 	import RegenerateMenu from './ResponseMessage/RegenerateMenu.svelte';
+	import AddToWikiButton from '$lib/components/notes-graph/AddToWikiButton.svelte'; // fork:notes-graph
 	import StatusHistory from './ResponseMessage/StatusHistory.svelte';
 	import FullHeightIframe from '$lib/components/common/FullHeightIframe.svelte';
 	import OutputEditView from './OutputEditView.svelte';
@@ -1209,6 +1210,16 @@
 										<CopyIcon />
 									</button>
 								</Tooltip>
+
+								<!-- fork:notes-graph: "Add to wiki" -->
+								{#if !readOnly}<AddToWikiButton
+										{chatId}
+										messageId={message.id}
+										done={message.done ?? true}
+										className={isLastMessage || ($settings?.highContrastMode ?? false)
+											? 'visible'
+											: 'hover-reveal'}
+									/>{/if}
 
 								{#if !readOnly && ($user?.role === 'admin' || ($user?.permissions?.chat?.tts ?? true))}
 									<Tooltip content={$i18n.t('Read Aloud')} placement="bottom">

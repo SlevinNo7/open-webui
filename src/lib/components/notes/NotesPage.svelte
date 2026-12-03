@@ -10,6 +10,7 @@
 	import { createNoteHandler } from '$lib/components/notes/utils';
 
 	import Notes from '$lib/components/notes/Notes.svelte';
+	import NotesWithFolderTree from '$lib/components/notes-graph/NotesWithFolderTree.svelte'; // fork:notes-graph
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 
@@ -55,7 +56,8 @@
 	<div class="flex-1 max-h-full overflow-y-auto">
 		{#if loaded}
 			<div class="h-full pb-1 px-1.5 md:px-2.5">
-				<Notes />
+				<!-- fork:notes-graph: folder tree beside the list -->
+				<NotesWithFolderTree><Notes /></NotesWithFolderTree>
 			</div>
 		{:else}
 			<div class="w-full h-full flex justify-center items-center">

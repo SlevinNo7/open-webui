@@ -56,6 +56,7 @@
 	import AdminAudio from '$lib/components/admin/Settings/Audio.svelte';
 	import AdminImages from '$lib/components/admin/Settings/Images.svelte';
 	import AdminDatabase from '$lib/components/admin/Settings/Database.svelte';
+	import AdminWiki from '$lib/components/notes-graph/wiki/AdminWikiSettings.svelte'; // fork:notes-graph
 
 	const i18n: Writable<any> = getContext('i18n');
 
@@ -160,6 +161,7 @@
 		'admin:connections': $i18n.t('AI'),
 		'admin:models': $i18n.t('AI'),
 		'admin:subagents': $i18n.t('AI'),
+		'admin:wiki': $i18n.t('AI'), // fork:notes-graph
 		'admin:integrations': $i18n.t('Tools'),
 		'admin:documents': $i18n.t('Tools'),
 		'admin:audio': $i18n.t('Tools'),
@@ -295,6 +297,8 @@
 			title: $i18n.t('settings.admin.subagents.title'),
 			searchPrefixes: ['settings.admin.subagents.']
 		},
+		// fork:notes-graph: LLM wiki settings
+		{ id: 'admin:wiki', titleKey: 'Wiki', title: $i18n.t('Wiki'), searchPrefixes: [] },
 		{
 			id: 'admin:integrations',
 			titleKey: 'settings.admin.integrations.title',
@@ -862,6 +866,8 @@
 				<AdminModels bind:tabState />
 			{:else if selectedTab === 'admin:subagents'}
 				<AdminSubagents />
+			{:else if selectedTab === 'admin:wiki'}
+				<AdminWiki /><!-- fork:notes-graph -->
 			{:else if selectedTab === 'admin:analytics'}
 				<AdminAnalytics />
 			{:else if selectedTab === 'admin:integrations'}

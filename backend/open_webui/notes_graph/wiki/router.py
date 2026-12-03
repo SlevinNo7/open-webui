@@ -307,3 +307,9 @@ async def delete_wiki(
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
     await Wikis.delete_wiki_by_id(id, db=db)
     return {'status': True}
+
+
+# Agent jobs and change history (step 7): /{id}/jobs..., /{id}/changes...
+from open_webui.notes_graph.wiki.agent.router import router as agent_router  # noqa: E402
+
+router.include_router(agent_router)

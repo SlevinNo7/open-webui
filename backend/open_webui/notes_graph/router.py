@@ -123,3 +123,8 @@ async def suggest_notes(
 async def reindex(user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)):
     count = await service.reindex_all(db=db)
     return {'status': 'ok', 'notes': count}
+
+
+from open_webui.notes_graph.wiki import import_router as _wiki_import_router  # noqa: E402
+
+router.include_router(_wiki_import_router.router)

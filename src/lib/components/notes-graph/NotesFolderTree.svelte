@@ -18,6 +18,7 @@
 	import { buildTree, draggedNoteId, expandedTreeFolders, type TreeNode } from './folderTree';
 	import WikiFolderButton from './wiki/WikiFolderButton.svelte';
 	import { loadWikis } from './wiki/wikiStore';
+	import WikiImportModal from './WikiImportModal.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const { goto, active } = getPageContext();
@@ -28,6 +29,9 @@
 	let error = '';
 	let controller: AbortController | null = null;
 	let dropTarget: string | null = null;
+	// Folder an OKF bundle is being imported into (W6).
+	let importFolder: { id: string; name: string } | null = null;
+	let showImport = false;
 
 	$: built = tree ? buildTree(tree.folders, tree.notes) : null;
 	$: noteFolder = new Map((tree?.notes ?? []).map((note) => [note.id, note.folder_id]));
@@ -190,6 +194,18 @@
 				>
 					<FileNavIcon name="plus" size={12} />
 				</button>
+				<button
+					type="button"
+					class="hidden size-5 shrink-0 items-center justify-center rounded-md text-base-400 hover:text-base-700 group-hover:flex focus-visible:flex dark:hover:text-base-200"
+					aria-label={$i18n.t('Import OKF bundle into {{name}}', { name: node.folder.name })}
+					title={$i18n.t('Import OKF bundle into {{name}}', { name: node.folder.name })}
+					on:click={() => {
+						importFolder = { id: node.folder.id, name: node.folder.name };
+						showImport = true;
+					}}
+				>
+					<FileNavIcon name="upload" size={12} />
+				</button>
 			{/if}
 			{#if node.count}
 				<span class="shrink-0 text-xs tabular-nums text-base-400 group-hover:hidden"
@@ -209,6 +225,18 @@
 		{/if}
 	</li>
 {/snippet}
+
+{#if importFolder}
+	<WikiImportModal
+		bind:show={showImport}
+		folderId={importFolder.id}
+		folderName={importFolder.name}
+		onImported={async () => {
+			if (importFolder) await refreshFolderChatLists(importFolder.id);
+			scheduleReload();
+		}}
+	/>
+{/if}
 
 <nav
 	data-notes-tree

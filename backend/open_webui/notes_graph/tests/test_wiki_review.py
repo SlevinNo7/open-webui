@@ -20,7 +20,7 @@ from open_webui.notes_graph.tests.test_wiki_agent import (
 )
 from open_webui.notes_graph.wiki.agent import review, runtime
 from open_webui.notes_graph.wiki.agent.workspace import WikiWorkspace, undo_change
-from open_webui.notes_graph.wiki.models import WikiForm, Wikis
+from open_webui.notes_graph.wiki.models import WikiForm, Wikis, WikiUpdateForm
 from open_webui.notes_graph.wiki.settings import WikiGlobalSettings
 
 pytestmark = pytest.mark.asyncio(loop_scope='session')
@@ -41,9 +41,15 @@ async def world():
     cleo = await make_user('cleo')
     dora = await make_user('dora')
     root = await Folders.insert_new_folder(ada.id, FolderForm(name='Technik'))
-    await AccessGrants.set_access_grants('folder', root.id, share_with(ben) + share_with(cleo, 'write'))
-    wiki = await Wikis.insert_new_wiki(ada.id, WikiForm(root_folder_id=root.id, name='Technik', config={'model': MODEL}))
-    redis = await new_note(ada, 'Redis', 'Redis ist ein Cache.\n', root)
+    await AccessGrants.set_access_grants(
+        'folder', root.id, share_with(ben) + share_with(cleo) + share_with(cleo, 'write')
+    )
+    wiki = await Wikis.insert_new_wiki(
+        ada.id, WikiForm(root_folder_id=root.id, name='Technik', config={'model': MODEL})
+    )
+    redis = await new_note(
+        ada, 'Redis', 'Redis ist ein Cache.\n', root, share_with(ben) + share_with(cleo) + share_with(cleo, 'write')
+    )
     return locals()
 
 
@@ -150,7 +156,7 @@ async def test_reject_and_conflicts(world):
 
 
 async def test_draft_mode(world):
-    w = ws(world, world['cleo'], 'draft')
+    w = ws(world, world['ada'], 'draft')
     created = await w.write('Valkey', '---\nstatus: stable\n---\nFork von Redis.\n')
     assert created['status'] == 'created'
     concept = await Wikis.get_concept_by_note_id(created['id'])
@@ -165,7 +171,7 @@ async def test_draft_mode(world):
 
 async def test_job_in_suggest_mode_and_bulk_review(world):
     wiki = world['wiki']
-    await Wikis.update_wiki_by_id(wiki.id, {'config': {**wiki.config, 'autonomy': 'suggest'}})
+    await Wikis.update_wiki_by_id(wiki.id, WikiUpdateForm(config={'autonomy': 'suggest'}))
     try:
         model = ScriptedModel(
             [call('wiki_write', path='Redis', content='Job-Vorschlag.\n')],
@@ -203,9 +209,7 @@ async def test_job_in_suggest_mode_and_bulk_review(world):
         result = (await cleo('POST', f'/{wiki.id}/review', json={'decision': 'accept', 'job_id': job.id})).json()
         assert [d['title'] for d in result['done']] == ['Dragonfly']
         assert [s['title'] for s in result['skipped']] == ['Redis']
-        rejected = (
-            await cleo('POST', f'/{wiki.id}/changes/{result["skipped"][0]["change_id"]}/reject')
-        ).json()
+        rejected = (await cleo('POST', f'/{wiki.id}/changes/{result["skipped"][0]["change_id"]}/reject')).json()
         assert rejected['status'] == 'rejected'
         assert await md(world['redis'].id) == 'Wieder von Hand.\n'
 
@@ -214,7 +218,7 @@ async def test_job_in_suggest_mode_and_bulk_review(world):
         assert len(undone['reverted']) == 1
         assert await Wikis.get_concept_by_path(wiki.id, 'dragonfly') is None
     finally:
-        await Wikis.update_wiki_by_id(wiki.id, {'config': {'model': MODEL}})
+        await Wikis.update_wiki_by_id(wiki.id, WikiUpdateForm(config={'autonomy': None}))
 
 
 async def test_unknown_change_is_404(world):

@@ -133,8 +133,7 @@ async def visible_changes(changes: list[WikiChangeModel], user, wiki_permission:
             notes[change.note_id] = None if note is None else await has_note_access(user.id, note, 'read')
         readable = notes[change.note_id]
         if readable or (
-            readable is None
-            and (change.actor == f'human:{user.id}' or await job_user(change.job_id) == user.id)
+            readable is None and (change.actor == f'human:{user.id}' or await job_user(change.job_id) == user.id)
         ):
             out.append(change)
     return out
@@ -163,43 +162,50 @@ async def accept_change(wiki: WikiModel, change: WikiChangeModel, user, *, force
     """
     if change.status != 'pending':
         raise ValueError(f'change is {change.status}, not pending')
-    proposed = dict(change.after)
-    proposed.pop('reviewed', None)
-
+    proposed = {k: v for k, v in change.after.items() if k != 'reviewed'}
     if change.note_id.startswith(PROPOSED_PREFIX):
-        folder = await Folders.get_folder_by_id(proposed.get('folder_id') or wiki.root_folder_id)
-        if folder is None:
-            folder = await Folders.get_folder_by_id(wiki.root_folder_id)
-        if folder is None or not await has_folder_access(user.id, folder, 'write', None):
-            raise PermissionError('no write access to the wiki folder')
-        concept = dict(proposed['concept'])
-        path = normalize_path(concept['path'])
-        if await Wikis.get_concept_by_path(wiki.id, path):
-            if not force:
-                raise ReviewConflict(f'a page with the path {path} exists now')
-            path = await _free_path(wiki.id, path)
-        concept['path'] = path
-        # Claim the change first, so two reviewers cannot create the page twice.
-        claimed = await Wikis.update_change(change.id, 'pending', {'status': 'applied'})
-        if claimed is None:
-            raise ValueError('change was already reviewed')
-        try:
-            note = await Notes.insert_new_note(
-                user.id,
-                NoteForm(
-                    title=proposed['title'],
-                    data={'content': {'md': proposed['md']}},
-                    folder_id=folder.id,
-                    access_grants=[],
-                ),
-            )
-            await _write_concept(wiki.id, note.id, concept)
-        except Exception:
-            await Wikis.update_change(change.id, 'applied', {'status': 'pending'})
-            raise
-        after = {**(await snapshot(note.id)), 'reviewed': _reviewed(user, 'accepted')}
-        return await Wikis.update_change(change.id, 'applied', {'note_id': note.id, 'before': None, 'after': after})
+        return await _accept_new_page(wiki, change, proposed, user, force)
+    return await _accept_update(wiki, change, proposed, user, force)
 
+
+async def _claim(change: WikiChangeModel) -> None:
+    """Marks the proposal applied first, so two reviewers cannot apply it twice."""
+    if await Wikis.update_change(change.id, 'pending', {'status': 'applied'}) is None:
+        raise ValueError('change was already reviewed')
+
+
+async def _accept_new_page(wiki: WikiModel, change: WikiChangeModel, proposed: dict, user, force: bool):
+    folder = await Folders.get_folder_by_id(proposed.get('folder_id') or wiki.root_folder_id)
+    folder = folder or await Folders.get_folder_by_id(wiki.root_folder_id)
+    if folder is None or not await has_folder_access(user.id, folder, 'write', None):
+        raise PermissionError('no write access to the wiki folder')
+    concept = dict(proposed['concept'])
+    path = normalize_path(concept['path'])
+    if await Wikis.get_concept_by_path(wiki.id, path):
+        if not force:
+            raise ReviewConflict(f'a page with the path {path} exists now')
+        path = await _free_path(wiki.id, path)
+    concept['path'] = path
+    await _claim(change)
+    try:
+        note = await Notes.insert_new_note(
+            user.id,
+            NoteForm(
+                title=proposed['title'],
+                data={'content': {'md': proposed['md']}},
+                folder_id=folder.id,
+                access_grants=[],
+            ),
+        )
+        await _write_concept(wiki.id, note.id, concept)
+    except Exception:
+        await Wikis.update_change(change.id, 'applied', {'status': 'pending'})
+        raise
+    after = {**(await snapshot(note.id)), 'reviewed': _reviewed(user, 'accepted')}
+    return await Wikis.update_change(change.id, 'applied', {'note_id': note.id, 'before': None, 'after': after})
+
+
+async def _accept_update(wiki: WikiModel, change: WikiChangeModel, proposed: dict, user, force: bool):
     note = await Notes.get_note_by_id(change.note_id)
     if note is None:
         raise ReviewConflict('the page was deleted after the proposal')
@@ -208,9 +214,7 @@ async def accept_change(wiki: WikiModel, change: WikiChangeModel, user, *, force
     current = await snapshot(note.id)
     if not _same(current, change.before) and not force:
         raise ReviewConflict('the page was changed after the proposal')
-    claimed = await Wikis.update_change(change.id, 'pending', {'status': 'applied'})
-    if claimed is None:
-        raise ValueError('change was already reviewed')
+    await _claim(change)
     await restore(wiki.id, note.id, proposed)
     after = {**(await snapshot(note.id)), 'reviewed': _reviewed(user, 'accepted')}
     # ``before`` is the page as it was right before accepting, so undo restores exactly that.

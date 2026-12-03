@@ -477,29 +477,9 @@ class WikiWorkspace:
         # The state the agent last saw: its own proposal, else the page itself.
         base = proposal.after if proposal else before
         new_title, new_concept = merge_frontmatter(base, patch, title)
-        if note is None and proposal is not None:
-            new_concept['path'] = base['concept']['path']
-            new_title = new_title or base['title']
-            if _same(base, {'title': new_title, 'md': body, 'concept': new_concept}):
-                return {'status': 'unchanged', 'path': new_concept['path'], 'id': None}
-        elif note is None:
-            new_concept['path'] = normalize_path(path)
-            if await Wikis.get_concept_by_path(self.wiki.id, new_concept['path']):
-                # The path exists, but its note is not readable for this user.
-                raise ToolError(f'page cannot be created: {path}')
-            new_title = new_title or new_concept['path'].rsplit('/', 1)[-1].replace('-', ' ').capitalize()
-            new_concept['type'] = new_concept['type'] or self.config['default_type']
-            if self.autonomy == 'draft':
-                # New pages are drafts until a human marks them stable.
-                new_concept['status'] = 'draft'
-        else:
-            new_title = new_title or base['title']
-            if not new_concept['path']:
-                # A plain note in the wiki folder becomes a concept on its first write.
-                stem = new_title if path.strip() == note.id else path
-                new_concept['path'] = await self._free_path(normalize_path(stem))
-            if _same(base, {'title': new_title, 'md': body, 'concept': new_concept}):
-                return {'status': 'unchanged', 'path': new_concept['path'], 'id': note.id}
+        new_title = await self._settle_title_and_path(path, note, base, new_title, new_concept)
+        if base is not None and _same(base, {'title': new_title, 'md': body, 'concept': new_concept}):
+            return {'status': 'unchanged', 'path': new_concept['path'], 'id': note.id if note else None}
 
         new_concept['generated'] = {'by': self.actor, 'at': okf.format_timestamp()}
         if self._needs_review(note):
@@ -515,6 +495,29 @@ class WikiWorkspace:
             old_status = ((before or {}).get('concept') or {}).get('status')
             action = 'deprecate' if new_concept['status'] == 'deprecated' != old_status else 'update'
         return await self._record(note.id, action, before, new_concept)
+
+    async def _settle_title_and_path(self, path: str, note, base: dict | None, title: str | None, concept: dict) -> str:
+        """Fills in the concept path (and type and status of a new page); returns the title."""
+        if base is not None and note is None:
+            # This job's proposal for a page that does not exist yet.
+            concept['path'] = base['concept']['path']
+            return title or base['title']
+        if note is None:
+            concept['path'] = normalize_path(path)
+            if await Wikis.get_concept_by_path(self.wiki.id, concept['path']):
+                # The path exists, but its note is not readable for this user.
+                raise ToolError(f'page cannot be created: {path}')
+            concept['type'] = concept['type'] or self.config['default_type']
+            if self.autonomy == 'draft':
+                # New pages are drafts until a human marks them stable.
+                concept['status'] = 'draft'
+            return title or concept['path'].rsplit('/', 1)[-1].replace('-', ' ').capitalize()
+        title = title or base['title']
+        if not concept['path']:
+            # A plain note in the wiki folder becomes a concept on its first write.
+            stem = title if path.strip() == note.id else path
+            concept['path'] = await self._free_path(normalize_path(stem))
+        return title
 
     # -- autonomy
 

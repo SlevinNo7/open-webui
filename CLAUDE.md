@@ -104,3 +104,9 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 - `[[Wikilinks]]` sind in OKF keine Links. Beim Export werden sie zu relativen Markdown-Links
   (`paths.relative_link`), beim Import zurück.
 - Frontmatter wird mit dem YAML-1.2-Core-Schema gelesen (`no`, `on`, Datumswerte bleiben Strings).
+- Export (`notes_graph/wiki/export.py`, `GET /api/v1/notes-graph/wikis/{id}/export`): nur lesbare
+  Notizen; Pfad aus `wiki_concept.path`, sonst Ordner-/Titel-Slugs. Jedes Konzept trägt
+  `x-openwebui-id`, unterhalb der Wurzel `x-openwebui-folder` (echte Ordnernamen); weitere Seiten
+  liegen unter `<notiz>/<seite>.md` mit `x-openwebui-page`, die Hauptseite verlinkt sie ab der Zeile
+  `<!-- x-openwebui-pages -->`. Linktext: Alias, sonst Titel bzw. `Titel › Seite`; Ziele ohne
+  Leserecht werden Text, nicht existierende bleiben `[[…]]`. Der Import liest genau das zurück.

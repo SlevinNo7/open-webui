@@ -5383,6 +5383,13 @@
 	"Wiki history": "Wiki-Verlauf",
 	"Add again": "Erneut übernehmen",
 	"All wikis": "Alle Wikis",
-	"The wiki \"{{name}}\" is taking over this chat. Progress is under the wiki's jobs.": "Das Wiki „{{name}}“ übernimmt diesen Chat. Den Fortschritt siehst du bei den Aufträgen des Wikis.",
-	"This chat is already in the wiki \"{{name}}\".": "Dieser Chat ist schon im Wiki „{{name}}“."
+	"This chat is already in the wiki \"{{name}}\".": "Dieser Chat ist schon im Wiki „{{name}}“.",
+	"The wiki \"{{name}}\" is taking over this chat. The changes appear in its history.": "Das Wiki „{{name}}“ übernimmt diesen Chat. Die Änderungen erscheinen in seinem Verlauf.",
+	"Proposed": "Vorgeschlagen",
+	"{{count}} proposals wait for review": "{{count}} Vorschläge warten auf Prüfung",
+	"Check now": "Jetzt prüfen",
+	"Checking…": "Prüfe …",
+	"Last check {{date}}: {{errors}} errors, {{warnings}} warnings, {{infos}} notes": "Letzte Prüfung {{date}}: {{errors}} Fehler, {{warnings}} Warnungen, {{infos}} Hinweise",
+	"Open report": "Bericht öffnen",
+	"Not checked yet.": "Noch nicht geprüft."
 }

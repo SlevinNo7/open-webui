@@ -60,6 +60,9 @@
 	$: allowUrl = wiki?.config?.allow_url_ingest !== false;
 	$: allowChat = wiki?.config?.allow_chat_ingest !== false;
 	$: running = job ? JOB_RUNNING.includes(job.status) : false;
+	// Autonomy 'suggest'/'draft' (W9): proposals wait in the wiki's review list.
+	$: pendingCount = (job?.changes ?? []).filter((change) => change.status === 'pending').length;
+	$: reviewHref = `/notes/wiki-history?wiki=${encodeURIComponent(wiki?.id ?? '')}&tab=review`;
 
 	$: if (!show) reset();
 
@@ -306,11 +309,16 @@
 							{#each job.changes as change (change.id)}
 								<li class="flex items-center gap-2 text-[0.8125rem]">
 									<span class="w-20 shrink-0 text-xs text-base-500"
-										>{actionLabel(change.action)}</span
+										>{change.status === 'pending'
+											? $i18n.t('Proposed')
+											: actionLabel(change.action)}</span
 									>
+									<!-- Proposals (W9) open the review list; a proposed new page has no note yet. -->
 									<a
 										class="min-w-0 truncate hover:underline"
-										href={`/notes/${change.note_id}`}
+										href={change.status === 'pending'
+											? reviewHref
+											: `/notes/${change.note_id}`}
 										on:click={() => (show = false)}
 										>{change.after?.title ?? change.before?.title ?? change.note_id}</a
 									>
@@ -318,6 +326,14 @@
 							{/each}
 						</ul>
 					</div>
+				{/if}
+				{#if !running && pendingCount > 0}
+					<a
+						class="text-xs text-base-600 underline dark:text-base-300"
+						href={reviewHref}
+						on:click={() => (show = false)}
+						>{$i18n.t('{{count}} proposals wait for review', { count: pendingCount })}</a
+					>
 				{/if}
 				{#if !running}
 					<div class="flex justify-end gap-2">

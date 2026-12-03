@@ -22,6 +22,7 @@
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import ConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import XMark from '$lib/components/icons/XMark.svelte';
+	import WikiLintPanel from './WikiLintPanel.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -355,6 +356,11 @@
 							</div>
 						</div>
 					</div>
+
+					{#if wiki}
+						<!-- W11: check now and the last report -->
+						<WikiLintPanel wikiId={wiki.id} {readOnly} onOpenReport={() => (show = false)} />
+					{/if}
 
 					<button
 						type="button"

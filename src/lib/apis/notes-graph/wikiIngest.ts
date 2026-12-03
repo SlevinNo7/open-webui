@@ -30,7 +30,8 @@ export type WikiChange = {
 	id: string;
 	note_id: string;
 	action: 'create' | 'update' | 'deprecate' | 'revert';
-	status: 'applied' | 'reverted';
+	/** `pending`/`rejected`: proposals of the autonomy levels 'suggest' and 'draft' (W9). */
+	status: 'applied' | 'reverted' | 'pending' | 'rejected';
 	after?: { title?: string } | null;
 	before?: { title?: string } | null;
 };
@@ -48,6 +49,7 @@ export type WikiJob = {
 		steps?: number;
 		pages?: string[];
 		changes?: string[];
+		proposals?: string[];
 		error?: string;
 	} | null;
 	usage?: { total_tokens?: number } | null;

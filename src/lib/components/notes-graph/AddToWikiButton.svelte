@@ -3,6 +3,7 @@
 	// (up to this answer) as the source. Only shown for saved chats and wikis the user may write.
 	import { getContext, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
+	import { goto } from '$app/navigation';
 
 	import Dropdown from '$lib/components/common/Dropdown.svelte';
 	import DropdownMenu from '$lib/components/common/DropdownMenu.svelte';
@@ -41,12 +42,15 @@
 				});
 			} else {
 				toast.success(
-					$i18n.t(
-						'The wiki "{{name}}" is taking over this chat. Progress is under the wiki\'s jobs.',
-						{
-							name: wiki.name
+					$i18n.t('The wiki "{{name}}" is taking over this chat. The changes appear in its history.', {
+						name: wiki.name
+					}),
+					{
+						action: {
+							label: $i18n.t('Wiki history'),
+							onClick: () => goto(`/notes/wiki-history?wiki=${encodeURIComponent(wiki.id)}`)
 						}
-					)
+					}
 				);
 			}
 		} catch (error) {

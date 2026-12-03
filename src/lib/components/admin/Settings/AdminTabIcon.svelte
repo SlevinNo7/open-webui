@@ -13,6 +13,7 @@
 	import SoundHigh from '$lib/components/icons/SoundHigh.svelte';
 	import UserCircle from '$lib/components/icons/UserCircle.svelte';
 	import WrenchAlt from '$lib/components/icons/WrenchAlt.svelte';
+	import BookOpen from '$lib/components/icons/BookOpen.svelte'; // fork:notes-graph
 
 	export let id: string;
 	export let className = 'size-3.5';
@@ -53,6 +54,9 @@
 	</svg>
 {:else if id === 'subagents'}
 	<UserCircle {className} {strokeWidth} />
+{:else if id === 'wiki'}
+	<!-- fork:notes-graph -->
+	<BookOpen {className} {strokeWidth} />
 {:else if id === 'analytics'}
 	<BarsArrowUp {className} {strokeWidth} />
 {:else if id === 'integrations'}

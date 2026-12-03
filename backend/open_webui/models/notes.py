@@ -600,6 +600,9 @@ class NoteTable:
             db.add(new_note)
             await db.commit()
             await AccessGrants.set_access_grants('note', note.id, form_data.access_grants, db=db)
+            from open_webui.notes_graph import hooks as notes_graph_hooks  # fork:notes-graph
+
+            await notes_graph_hooks.on_note_saved(note.id, db=db)
             return await self._to_note_model(new_note, db=db)
 
     async def get_notes(self, skip: int = 0, limit: int = 50, db: Optional[AsyncSession] = None) -> list[NoteModel]:
@@ -830,6 +833,9 @@ class NoteTable:
                 )
                 if result.rowcount:
                     await db.commit()
+                    from open_webui.notes_graph import hooks as notes_graph_hooks  # fork:notes-graph
+
+                    await notes_graph_hooks.on_note_saved(id, db=db)
                     return await self.get_note_by_id(id, db=db)
                 await db.rollback()
             raise NotePageConflict('Note changed while saving. Please try again')
@@ -894,6 +900,9 @@ class NoteTable:
                 await db.execute(delete(PinnedNote).filter(PinnedNote.note_id == id))
                 await db.execute(delete(Note).filter(Note.id == id))
                 await db.commit()
+                from open_webui.notes_graph import hooks as notes_graph_hooks  # fork:notes-graph
+
+                await notes_graph_hooks.on_note_deleted(id, db=db)
                 await emit_changes(recipients)
                 return True
         except Exception:

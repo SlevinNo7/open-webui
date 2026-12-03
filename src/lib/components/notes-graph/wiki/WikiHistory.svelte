@@ -205,7 +205,7 @@
 	};
 
 	const time = (ns: number) =>
-		new Date(Math.floor(ns / 1_000_000)).toLocaleString(undefined, {
+		new Date(Math.floor(ns / 1_000_000)).toLocaleString($i18n.language || undefined, {
 			dateStyle: 'short',
 			timeStyle: 'short'
 		});
@@ -213,6 +213,10 @@
 	// Rows of the same job follow each other, so the job's undo button sits on its first row.
 	$: firstOfJob = new Set(
 		items.filter((item, i) => item.job_id && items[i - 1]?.job_id !== item.job_id).map((i) => i.id)
+	);
+	// Only jobs with something to undo get the button.
+	$: undoableJobs = new Set(
+		items.filter((i) => i.status === 'applied' && i.action !== 'revert').map((i) => i.job_id)
 	);
 </script>
 
@@ -315,7 +319,10 @@
 		<ul class="flex flex-col gap-1">
 			{#each items as item (item.id)}
 				{@const detail = details[item.id]}
-				<li class="rounded-2xl border border-base-100/70 dark:border-base-800/70">
+				<li
+					class="rounded-2xl border border-base-100/70 dark:border-base-800/70"
+					data-change-id={item.id}
+				>
 					<div class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 text-sm">
 						<button
 							type="button"
@@ -370,7 +377,7 @@
 									{$i18n.t('Undo')}
 								</button>
 							{/if}
-							{#if item.job_id && firstOfJob.has(item.id) && canReview && !noteId && tab === 'all'}
+							{#if item.job_id && firstOfJob.has(item.id) && undoableJobs.has(item.job_id) && canReview && !noteId && tab === 'all'}
 								<button
 									type="button"
 									class="rounded-lg px-2 py-0.5 text-xs text-base-500 hover:bg-base-100 disabled:opacity-50 dark:hover:bg-base-800"

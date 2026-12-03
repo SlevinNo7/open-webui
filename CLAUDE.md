@@ -104,3 +104,10 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 - `[[Wikilinks]]` sind in OKF keine Links. Beim Export werden sie zu relativen Markdown-Links
   (`paths.relative_link`), beim Import zurück.
 - Frontmatter wird mit dem YAML-1.2-Core-Schema gelesen (`no`, `on`, Datumswerte bleiben Strings).
+- Autonomie (`wiki.config.autonomy`): `autonomous` schreibt direkt, `suggest` legt jede Änderung als
+  `wiki_change` mit Status `pending` an, `draft` schreibt neue Seiten direkt mit `status: draft` und
+  schlägt Änderungen an bestehenden Seiten vor. Annehmen macht daraus `applied` (rückgängig machbar),
+  Ablehnen `rejected`. Ein Vorschlag für eine neue Seite hat die Platzhalter-`note_id` `proposed:<uuid>`.
+  Code: `wiki/agent/review.py`, API `wiki/agent/review_router.py`.
+- Neue Seiten unter `/notes/...` müssen auch im Seiten-Tab-Router `chat/Tabs/Page.svelte` eingetragen
+  werden (Pfad ohne weitere Segmente, Parameter als Query), sonst landet `/notes/<x>` im Notiz-Editor.

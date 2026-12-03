@@ -43,7 +43,7 @@
 			: $i18n.t('Wiki history')}
 	>
 		<a
-			href={`/notes/wiki/${wikiId}/history?note=${encodeURIComponent(noteId)}${pending ? '&tab=review' : ''}`}
+			href={`/notes/wiki-history?wiki=${encodeURIComponent(wikiId)}&note=${encodeURIComponent(noteId)}${pending ? '&tab=review' : ''}`}
 			class="relative flex items-center justify-center gap-1 p-1 bg-transparent hover:bg-base-0/5 transition rounded-lg text-base-500 hover:text-base-700 dark:text-base-400 dark:hover:text-base-300"
 			aria-label={$i18n.t('Wiki history')}
 		>

@@ -1,27 +1,34 @@
 <script lang="ts">
 	// fork:notes-graph – page around WikiHistory: breadcrumb with the wiki and the note.
-	import { getContext, onMount } from 'svelte';
+	import { getContext } from 'svelte';
 	import { showSidebar } from '$lib/stores';
 	import { getPageContext } from '$lib/utils/page';
 	import { getWikiInfo } from '$lib/apis/notes-graph/wikiHistory';
 	import WikiHistory from './WikiHistory.svelte';
 
 	const i18n = getContext<any>('i18n');
-	const { tab: pageTab } = getPageContext();
+	const { tab: pageTab, url } = getPageContext();
 
-	export let wikiId: string;
-	export let noteId: string | null = null;
-	export let initialTab: 'all' | 'pending' = 'all';
+	// Works as a route and as a page tab; both read the query of their own URL.
+	$: wikiId = $url.searchParams.get('wiki') ?? '';
+	$: noteId = $url.searchParams.get('note');
+	$: initialTab = ($url.searchParams.get('tab') === 'review' ? 'pending' : 'all') as
+		| 'all'
+		| 'pending';
 
 	let name = '';
-
-	onMount(async () => {
+	const loadName = async (id: string) => {
+		name = '';
+		if (!id) return;
 		try {
-			name = (await getWikiInfo(localStorage.token, wikiId)).name;
+			const info = await getWikiInfo(localStorage.token, id);
+			if (id === wikiId) name = info.name;
 		} catch {
 			name = '';
 		}
-	});
+	};
+	$: loadName(wikiId);
+	$: pageTab?.setTitle(`${name ? `${name} · ` : ''}${$i18n.t('Wiki history')}`);
 </script>
 
 <svelte:head>
@@ -42,7 +49,7 @@
 			<span class="text-base-400">/</span>
 			{#if noteId}
 				<a
-					href={`/notes/wiki/${wikiId}/history`}
+					href={`/notes/wiki-history?wiki=${encodeURIComponent(wikiId)}`}
 					class="text-base-500 hover:text-base-800 dark:hover:text-base-100"
 					>{name || $i18n.t('Wiki')}</a
 				>
@@ -58,6 +65,10 @@
 			{/if}
 			<h1 class="font-medium">{$i18n.t('Wiki history')}</h1>
 		</div>
-		<WikiHistory {wikiId} {noteId} {initialTab} />
+		{#if wikiId}
+			{#key `${wikiId}|${noteId ?? ''}|${initialTab}`}
+				<WikiHistory {wikiId} {noteId} {initialTab} />
+			{/key}
+		{/if}
 	</div>
 </div>

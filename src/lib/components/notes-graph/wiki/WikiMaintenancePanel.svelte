@@ -1,16 +1,18 @@
 <script lang="ts">
-	// fork:notes-graph – "Check now" in the wiki settings (step W11): starts a lint job, follows
-	// it and shows the last result with a link to the report page ("Prüfbericht").
+	// fork:notes-graph – maintenance row of the wiki settings: "Check now" (step W11) starts a
+	// lint job, follows it and links the report page ("Prüfbericht"); "Export" downloads the
+	// wiki as an OKF bundle (step W5).
 	import { getContext, onDestroy, onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import {
+		exportWiki,
 		getLatestWikiLint,
 		getWikiLintJob,
 		startWikiLint,
 		type LintJob
-	} from '$lib/apis/notes-graph/wikiLint';
+	} from '$lib/apis/notes-graph/wikiMaintenance';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 
@@ -60,6 +62,23 @@
 		}
 	};
 
+	let exporting = false;
+	const download = async () => {
+		exporting = true;
+		try {
+			const { blob, filename } = await exportWiki(localStorage.token, wikiId);
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = filename;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		} catch (e) {
+			toast.error(`${e}`);
+		}
+		exporting = false;
+	};
+
 	onMount(loadLatest);
 	onDestroy(() => timer && clearTimeout(timer));
 
@@ -77,6 +96,16 @@
 	>
 		{#if running}<Spinner className="size-3.5" />{/if}
 		{running ? $i18n.t('Checking…') : $i18n.t('Check now')}
+	</button>
+	<button
+		type="button"
+		class="flex items-center gap-1.5 rounded-lg border border-base-200 px-2.5 py-1 text-sm hover:bg-base-50 disabled:opacity-50 dark:border-base-800 dark:hover:bg-base-850"
+		disabled={exporting}
+		title={$i18n.t('Download the wiki as an OKF bundle (ZIP)')}
+		on:click={download}
+	>
+		{#if exporting}<Spinner className="size-3.5" />{/if}
+		{$i18n.t('Export')}
 	</button>
 	{#if latest && counts}
 		<span class="text-base-500">

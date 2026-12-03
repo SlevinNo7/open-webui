@@ -324,7 +324,7 @@ async def test_export_endpoint(wiki_setup):
     s = wiki_setup
     app = FastAPI()
     app.include_router(router, prefix='/api/v1/notes-graph')
-    url = f'/api/v1/notes-graph/wikis/{s["wiki"].id}/export'
+    url = f'/api/v1/notes-graph/wiki/{s["wiki"].id}/export'
     async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
         app.dependency_overrides[get_verified_user] = lambda: s['reader']
         response = await client.get(url)
@@ -339,7 +339,7 @@ async def test_export_endpoint(wiki_setup):
 
         app.dependency_overrides[get_verified_user] = lambda: s['stranger']
         assert (await client.get(url)).status_code == 404
-        assert (await client.get('/api/v1/notes-graph/wikis/nope/export')).status_code == 404
+        assert (await client.get('/api/v1/notes-graph/wiki/nope/export')).status_code == 404
 
     jobs = await Wikis.get_jobs_by_wiki_id(s['wiki'].id)
     assert jobs[0].kind == 'export' and jobs[0].status == 'succeeded'

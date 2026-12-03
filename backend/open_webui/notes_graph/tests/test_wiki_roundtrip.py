@@ -126,7 +126,9 @@ async def test_an_import_can_be_undone_from_the_history(make_user):
 
     # Update the note by importing a changed version, then undo just that import.
     changed = dict(spec.FINANCE_BUNDLE)
-    changed['computations/revenue.md'] = spec.REVENUE.replace('title: Revenue for fiscal year', 'title: Umsatz im Geschäftsjahr', 1)
+    changed['computations/revenue.md'] = spec.REVENUE.replace(
+        'title: Revenue for fiscal year', 'title: Umsatz im Geschäftsjahr', 1
+    )
     again = await import_files(changed, erik, folder)
     assert (await Notes.get_note_by_id(note_id)).title == 'Umsatz im Geschäftsjahr'
     undone = await undo_job(again['job_id'], erik)

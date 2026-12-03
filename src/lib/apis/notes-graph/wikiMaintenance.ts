@@ -1,4 +1,4 @@
-// fork:notes-graph – wiki lint (step W11): start a check, read the latest report.
+// fork:notes-graph – wiki maintenance: lint (W11: start a check, read the latest report) and OKF export (W5).
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import type { WikiJob } from './wikiIngest';
 
@@ -41,3 +41,16 @@ export const getLatestWikiLint = (token: string, wikiId: string) =>
 
 export const getWikiLintJob = (token: string, wikiId: string, jobId: string) =>
 	call<LintJob>(token, `/${wikiId}/jobs/${jobId}`);
+
+/** The wiki as an OKF bundle (W5): `{ blob, filename }`. */
+export const exportWiki = async (token: string, wikiId: string) => {
+	const res = await fetch(`${BASE}/${wikiId}/export`, {
+		headers: { authorization: `Bearer ${token}` }
+	});
+	if (!res.ok) {
+		const error = await res.json().catch(() => ({}));
+		throw error?.detail?.message ?? error?.detail ?? `${res.status} ${res.statusText}`;
+	}
+	const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
+	return { blob: await res.blob(), filename: match?.[1] ?? 'wiki.zip' };
+};

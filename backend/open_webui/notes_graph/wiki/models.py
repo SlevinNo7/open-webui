@@ -179,7 +179,7 @@ class WikiChange(Base):
     before = Column(JSON, nullable=True)
     after = Column(JSON, nullable=True)
     status = Column(Text, nullable=False)
-    # 'human:<user id>', 'model:<id>' or a system actor such as the lint report.
+    # 'human:<user id>', the agent actor of the model (runtime.agent_actor) or 'process:wiki-lint'.
     actor = Column(Text, nullable=True)
     created_at = Column(BigInteger, nullable=False)
 

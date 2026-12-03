@@ -42,9 +42,12 @@
 				});
 			} else {
 				toast.success(
-					$i18n.t('The wiki "{{name}}" is taking over this chat. The changes appear in its history.', {
-						name: wiki.name
-					}),
+					$i18n.t(
+						'The wiki "{{name}}" is taking over this chat. The changes appear in its history.',
+						{
+							name: wiki.name
+						}
+					),
 					{
 						action: {
 							label: $i18n.t('Wiki history'),

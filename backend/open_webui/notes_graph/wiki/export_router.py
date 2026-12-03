@@ -1,18 +1,20 @@
 """HTTP endpoint for the OKF export of a wiki (fork:notes-graph).
 
 Mounted into the notes graph router, so it lives at
-``/api/v1/notes-graph/wikis/{id}/export``. The viewer needs the notes feature and read
+``/api/v1/notes-graph/wiki/{id}/export`` (next to the rest of the wiki API). The viewer needs the
+wiki feature (``access.check_wiki_feature``) and read
 access to the wiki's root folder (admins may export any wiki); the bundle then holds
 only the notes the viewer may read themselves.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.models.folders import Folders
 from open_webui.notes_graph.okf.paths import slugify
+from open_webui.notes_graph.wiki import access
 from open_webui.notes_graph.wiki.export import ExportError, export_wiki, zip_files
 from open_webui.notes_graph.wiki.models import WikiJobForm, Wikis
 from open_webui.routers.notes import check_notes_access
@@ -29,9 +31,12 @@ async def can_read_wiki(wiki, user, db: AsyncSession) -> bool:
     return folder is not None and await has_folder_access(user.id, folder, 'read', db)
 
 
-@router.get('/wikis/{id}/export')
-async def export_wiki_zip(id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)):
+@router.get('/wiki/{id}/export')
+async def export_wiki_zip(
+    request: Request, id: str, user=Depends(get_verified_user), db: AsyncSession = Depends(get_async_session)
+):
     await check_notes_access(user, db=db)
+    await access.check_wiki_feature(request, user, db)
     wiki = await Wikis.get_wiki_by_id(id, db=db)
     if wiki is None or not await can_read_wiki(wiki, user, db):
         # Same answer for unknown and unreadable wikis, so ids cannot be probed.

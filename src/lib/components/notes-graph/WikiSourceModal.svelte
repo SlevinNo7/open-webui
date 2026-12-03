@@ -316,9 +316,7 @@
 									<!-- Proposals (W9) open the review list; a proposed new page has no note yet. -->
 									<a
 										class="min-w-0 truncate hover:underline"
-										href={change.status === 'pending'
-											? reviewHref
-											: `/notes/${change.note_id}`}
+										href={change.status === 'pending' ? reviewHref : `/notes/${change.note_id}`}
 										on:click={() => (show = false)}
 										>{change.after?.title ?? change.before?.title ?? change.note_id}</a
 									>

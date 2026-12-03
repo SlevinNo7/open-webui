@@ -23,7 +23,6 @@ from open_webui.models.notes import NoteModel
 from open_webui.notes_graph.okf import model as okf
 from open_webui.notes_graph.okf import paths as okf_paths
 from open_webui.notes_graph.wiki import access
-from open_webui.notes_graph.wiki.settings import effective_config
 from open_webui.notes_graph.wiki.models import (
     WikiChangeForm,
     WikiConceptForm,
@@ -31,6 +30,7 @@ from open_webui.notes_graph.wiki.models import (
     WikiModel,
     Wikis,
 )
+from open_webui.notes_graph.wiki.settings import effective_config
 
 log = logging.getLogger(__name__)
 
@@ -156,7 +156,11 @@ def describe(
     last = max(events, key=lambda e: e.at) if events else None
     return {
         # ``types``: the wiki's page types (config.types), offered as suggestions in the property bar.
-        'wiki': {'id': wiki.id, 'name': wiki.name, 'types': list(effective_config(getattr(wiki, 'config', None)).types)},
+        'wiki': {
+            'id': wiki.id,
+            'name': wiki.name,
+            'types': list(effective_config(getattr(wiki, 'config', None)).types),
+        },
         'concept': concept.model_dump() if concept else None,
         'trust_tier': okf.trust_tier(fm),
         'staleness': okf.staleness(fm, now=now),

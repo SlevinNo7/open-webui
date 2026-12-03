@@ -1171,6 +1171,9 @@ async def document_save_handler(document_id, data, user):
                 page_generation=page.get('generation', 0),
             ),
         )
+        from open_webui.notes_graph import hooks as notes_graph_hooks  # fork:notes-graph
+
+        await notes_graph_hooks.on_note_edited(note, saved, user.get('id'))
         if saved:
             await sio.emit(
                 'events',

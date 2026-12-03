@@ -59,6 +59,14 @@ the pages you used as [[Title]]. Say so when the wiki does not contain the answe
 pages in this job."""
 
 
+AUTONOMY_PROMPTS = {
+    'suggest': 'Your writes are proposals: a human reviews each one before it changes the wiki. '
+    'wiki_read shows your own proposed version. Mention in your summary what you proposed.',
+    'draft': 'New pages you create are saved as drafts. Changes to existing pages are proposals that '
+    'a human reviews before they change the wiki.',
+}
+
+
 class JobLimitError(Exception):
     """Too many jobs run in this process."""
 
@@ -77,6 +85,8 @@ def system_prompt(wiki: WikiModel, kind: str, config: dict) -> str:
     prompt = (QUERY_PROMPT if kind in READ_ONLY_KINDS else SYSTEM_PROMPT).format(name=wiki.name)
     if config.get('types') and kind not in READ_ONLY_KINDS:
         prompt += '\n\nPage types of this wiki: ' + ', '.join(config['types']) + '.'
+    if kind not in READ_ONLY_KINDS and config.get('autonomy') in AUTONOMY_PROMPTS:
+        prompt += '\n\n' + AUTONOMY_PROMPTS[config['autonomy']]
     instructions = (config.get('instructions') or '').strip()
     if instructions:
         prompt += f'\n\nInstructions for this wiki:\n{instructions}'
@@ -323,6 +333,8 @@ async def run_job(request, job_id: str, user, *, completion: Completion | None =
         'steps': state['steps'],
         'tool_calls': state['tool_calls'],
         'changes': workspace.change_ids,
+        # Pending proposals (autonomy 'suggest' or 'draft'), reviewed in the wiki's history.
+        'proposals': workspace.proposal_ids,
         'pages': sorted(workspace.changed_notes),
         'actor': actor,
         'autonomy': config.get('autonomy'),

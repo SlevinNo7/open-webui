@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import uuid
 from typing import Any
 
 from sqlalchemy import func, select
@@ -283,6 +284,11 @@ class WikiWorkspace:
         self.config = {**DEFAULTS, **(config or {})}
         self.changed_notes: set[str] = set()
         self.change_ids: list[str] = []
+        # Autonomy 'suggest' and 'draft': this job's open proposals by note id, or by
+        # 'path:<concept path>' for a page that does not exist yet.
+        self.proposals: dict[str, WikiChangeModel] = {}
+        self.proposal_ids: list[str] = []
+        self.created_notes: set[str] = set()
         self.log_ids: list[str] = []
         self._group_ids: list[str] | None = None
 
@@ -350,6 +356,9 @@ class WikiWorkspace:
                     if getattr(concept, key):
                         entry[key] = getattr(concept, key)
             pages.append(entry)
+        for key, change in self.proposals.items():
+            if key.startswith('path:'):
+                pages.append({'path': key[5:], 'id': None, 'title': change.after['title'], 'proposed': True})
         pages.sort(key=lambda p: (p['path'] is None, p['path'] or '', (p['title'] or '').lower()))
         return {'wiki': self.wiki.name, 'pages': pages, 'truncated': len(notes) >= MAX_WIKI_NOTES}
 
@@ -396,8 +405,25 @@ class WikiWorkspace:
         hits.sort(key=lambda h: -h[0])
         return {'results': [h[1] for h in hits[:limit]]}
 
+    def _proposal_for(self, ref: str, note) -> WikiChangeModel | None:
+        """This job's open proposal for a page, so the agent keeps working on its own version."""
+        if note is not None:
+            return self.proposals.get(note.id)
+        path = _try_normalize((ref or '').strip().lstrip('/'))
+        return self.proposals.get(f'path:{path}') if path else None
+
     async def read(self, page: str) -> dict:
         found = await self.resolve(page)
+        proposal = self._proposal_for(page, found[0] if found else None)
+        if proposal is not None:
+            after = proposal.after
+            return {
+                'path': after['concept']['path'],
+                'id': None if found is None else found[0].id,
+                'content': render_page(after['title'], after['concept'], after['md']),
+                'proposed': True,
+                'subpages': [],
+            }
         if found is None:
             raise ToolError(f'page not found: {page}')
         note, concept = found
@@ -440,32 +466,27 @@ class WikiWorkspace:
         patch, body, has_frontmatter = parse_content(content, self.config['max_page_chars'])
         found = await self.resolve(path)
         note = found[0] if found else None
-        if (note is None or note.id not in self.changed_notes) and len(self.changed_notes) >= self.config[
+        proposal = self._proposal_for(path, note)
+        key = note.id if note else (proposal.id if proposal else None)
+        if (key is None or key not in self.changed_notes) and len(self.changed_notes) >= self.config[
             'max_pages_per_job'
         ]:
             raise ToolError('page limit of this job reached')
 
-        before = await snapshot(note.id) if note else None
-        new_title, new_concept = merge_frontmatter(before, patch, title)
-        if note is None:
-            new_concept['path'] = normalize_path(path)
-            if await Wikis.get_concept_by_path(self.wiki.id, new_concept['path']):
-                # The path exists, but its note is not readable for this user.
-                raise ToolError(f'page cannot be created: {path}')
-            new_title = new_title or new_concept['path'].rsplit('/', 1)[-1].replace('-', ' ').capitalize()
-            new_concept['type'] = new_concept['type'] or self.config['default_type']
-        else:
-            new_title = new_title or before['title']
-            if not new_concept['path']:
-                # A plain note in the wiki folder becomes a concept on its first write.
-                stem = new_title if path.strip() == note.id else path
-                new_concept['path'] = await self._free_path(normalize_path(stem))
-            if _same(before, {'title': new_title, 'md': body, 'concept': new_concept}):
-                return {'status': 'unchanged', 'path': new_concept['path'], 'id': note.id}
+        before = proposal.before if proposal else (await snapshot(note.id) if note else None)
+        # The state the agent last saw: its own proposal, else the page itself.
+        base = proposal.after if proposal else before
+        new_title, new_concept = merge_frontmatter(base, patch, title)
+        new_title = await self._settle_title_and_path(path, note, base, new_title, new_concept)
+        if base is not None and _same(base, {'title': new_title, 'md': body, 'concept': new_concept}):
+            return {'status': 'unchanged', 'path': new_concept['path'], 'id': note.id if note else None}
 
         new_concept['generated'] = {'by': self.actor, 'at': okf.format_timestamp()}
+        if self._needs_review(note):
+            return await self._propose(note, proposal, before, new_title, body, new_concept)
         if note is None:
             note = await self._create_note(new_concept['path'], new_title, body)
+            self.created_notes.add(note.id)
             action = 'create'
         else:
             if not await has_note_access(self.user.id, note, 'write'):
@@ -475,11 +496,96 @@ class WikiWorkspace:
             action = 'deprecate' if new_concept['status'] == 'deprecated' != old_status else 'update'
         return await self._record(note.id, action, before, new_concept)
 
-    async def _create_note(self, path: str, title: str, body: str):
+    async def _settle_title_and_path(self, path: str, note, base: dict | None, title: str | None, concept: dict) -> str:
+        """Fills in the concept path (and type and status of a new page); returns the title."""
+        if base is not None and note is None:
+            # This job's proposal for a page that does not exist yet.
+            concept['path'] = base['concept']['path']
+            return title or base['title']
+        if note is None:
+            concept['path'] = normalize_path(path)
+            if await Wikis.get_concept_by_path(self.wiki.id, concept['path']):
+                # The path exists, but its note is not readable for this user.
+                raise ToolError(f'page cannot be created: {path}')
+            concept['type'] = concept['type'] or self.config['default_type']
+            if self.autonomy == 'draft':
+                # New pages are drafts until a human marks them stable.
+                concept['status'] = 'draft'
+            return title or concept['path'].rsplit('/', 1)[-1].replace('-', ' ').capitalize()
+        title = title or base['title']
+        if not concept['path']:
+            # A plain note in the wiki folder becomes a concept on its first write.
+            stem = title if path.strip() == note.id else path
+            concept['path'] = await self._free_path(normalize_path(stem))
+        return title
+
+    # -- autonomy
+
+    @property
+    def autonomy(self) -> str:
+        return self.config.get('autonomy') or 'autonomous'
+
+    def _needs_review(self, note) -> bool:
+        """'suggest': every change is a proposal. 'draft': new pages are written directly as
+        drafts, changes to pages that existed before this job are proposals."""
+        if self.autonomy == 'suggest':
+            return True
+        if self.autonomy == 'draft':
+            return note is not None and note.id not in self.created_notes
+        return False
+
+    async def _propose(self, note, proposal, before, title: str, body: str, concept: dict) -> dict:
+        """Stores the change as a pending ``wiki_change`` instead of writing the note."""
+        if note is not None:
+            if not await has_note_access(self.user.id, note, 'write'):
+                raise ToolError(f'no write access to page: {concept["path"]}')
+            folder_id = note.folder_id
+        else:
+            folder_id = await self._writable_folder(concept['path'])
+        after = {'title': title, 'md': body, 'folder_id': folder_id, 'concept': concept}
+        old_status = ((before or {}).get('concept') or {}).get('status')
+        if before is None:
+            action = 'create'
+        else:
+            action = 'deprecate' if concept['status'] == 'deprecated' != old_status else 'update'
+
+        if proposal is not None:
+            change = await Wikis.update_change(proposal.id, 'pending', {'after': after})
+            if change is None:
+                raise ToolError('the proposal for this page was already reviewed; read the page again')
+        else:
+            change = await Wikis.insert_new_change(
+                self.wiki.id,
+                WikiChangeForm(
+                    job_id=self.job_id,
+                    # A page that does not exist yet gets its id when the proposal is accepted.
+                    note_id=note.id if note is not None else f'proposed:{uuid.uuid4()}',
+                    action=action,
+                    before=before,
+                    after=after,
+                    actor=self.actor,
+                ),
+                status='pending',
+            )
+            self.proposal_ids.append(change.id)
+        self.proposals[note.id if note is not None else f'path:{concept["path"]}'] = change
+        self.changed_notes.add(note.id if note is not None else change.id)
+        return {
+            'status': 'proposed',
+            'path': concept['path'],
+            'id': note.id if note is not None else None,
+            'note': 'A human reviews this change before it is applied.',
+        }
+
+    async def _writable_folder(self, path: str) -> str:
         folder_id = await self._target_folder(path)
         folder = await Folders.get_folder_by_id(folder_id)
         if folder is None or not await has_folder_access(self.user.id, folder, 'write', None):
             raise ToolError('no write access to the wiki folder')
+        return folder_id
+
+    async def _create_note(self, path: str, title: str, body: str):
+        folder_id = await self._writable_folder(path)
         note = await Notes.insert_new_note(
             self.user.id,
             NoteForm(title=title, data={'content': {'md': body}}, folder_id=folder_id, access_grants=[]),
@@ -546,7 +652,9 @@ async def undo_change(change: WikiChangeModel, user, *, force: bool = False) -> 
     access to the note, ``ValueError`` when the change cannot be undone.
     """
     if change.status != 'applied':
-        raise ValueError('change was already reverted')
+        raise ValueError(
+            'change was already reverted' if change.status == 'reverted' else f'change is {change.status}, not applied'
+        )
     if change.action == 'revert':
         raise ValueError('a revert cannot be undone; change the page instead')
 

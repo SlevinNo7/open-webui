@@ -322,3 +322,17 @@ async def test_properties_follow_the_wiki_feature_switch(wiki_setup):
     finally:
         for key in WikiGlobalSettings.model_fields:
             await Wikis.delete_setting(key)
+
+
+async def test_editor_rewriting_markdown_is_no_human_edit():
+    """Opening an agent-written note rewrites its Markdown (footnotes, line breaks): no edit."""
+    from types import SimpleNamespace
+
+    def note(md, title='Roggenbrot'):
+        return SimpleNamespace(title=title, data={'pages': [{'id': 'main', 'content': {'md': md}}]})
+
+    agent = note('# Roggenbrot\n\nMit Sauerteig [^q-1].\n\n[^q-1]: Mitschrift\n')
+    editor = note('# Roggenbrot\nMit Sauerteig q-1.\nq-1: Mitschrift')
+    assert not concepts.content_changed(agent, editor)
+    assert concepts.content_changed(agent, note('# Roggenbrot\n\nMit Hefe [^q-1].'))
+    assert concepts.content_changed(agent, note(agent.data['pages'][0]['content']['md'], title='Brot'))

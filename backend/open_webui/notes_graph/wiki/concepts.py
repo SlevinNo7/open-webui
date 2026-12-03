@@ -252,13 +252,16 @@ async def verify(note: NoteModel, user, db=None, now: dt.datetime | None = None)
 
 
 def _content_key(note: NoteModel | None) -> tuple:
+    from open_webui.notes_graph.wiki.agent.workspace import text_fingerprint
+
     if note is None:
         return ()
     pages = (note.data or {}).get('pages') or []
     contents = []
     for page in pages:
         content = (page or {}).get('content') or {}
-        contents.append((page.get('id'), page.get('title'), content.get('md'), content.get('json')))
+        # Words only: the editor rewriting Markdown it opens for the first time is no edit.
+        contents.append((page.get('id'), page.get('title'), text_fingerprint(content.get('md'))))
     return (note.title, tuple(contents))
 
 

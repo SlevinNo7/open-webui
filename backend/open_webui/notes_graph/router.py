@@ -10,6 +10,7 @@ from open_webui.constants import ERROR_MESSAGES
 from open_webui.internal.db import get_async_session
 from open_webui.models.notes import Notes
 from open_webui.notes_graph import NOTES_GRAPH_VERSION, queries, service, tree
+from open_webui.notes_graph.wiki.router import router as wiki_router
 from open_webui.routers.folders import check_folders_permission
 from open_webui.routers.notes import check_notes_access
 from open_webui.utils.access_control.notes import has_note_access
@@ -17,6 +18,13 @@ from open_webui.utils.auth import get_admin_user, get_verified_user
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
+# LLM wiki: /api/v1/notes-graph/wiki/...
+router.include_router(wiki_router, prefix='/wiki')
+
+# Wiki export (W5); kept in its own module to keep this file small.
+from open_webui.notes_graph.wiki import export_router  # noqa: E402
+
+router.include_router(export_router.router)
 
 
 async def _readable_note(id: str, user, db: AsyncSession):
@@ -115,3 +123,13 @@ async def suggest_notes(
 async def reindex(user=Depends(get_admin_user), db: AsyncSession = Depends(get_async_session)):
     count = await service.reindex_all(db=db)
     return {'status': 'ok', 'notes': count}
+
+
+from open_webui.notes_graph.wiki import import_router as _wiki_import_router  # noqa: E402
+
+router.include_router(_wiki_import_router.router)
+
+# OKF properties of wiki notes (property bar in the note editor)
+from open_webui.notes_graph.wiki.concept_router import router as _concept_router  # noqa: E402
+
+router.include_router(_concept_router)

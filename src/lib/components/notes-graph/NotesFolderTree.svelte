@@ -16,6 +16,12 @@
 	import Emoji from '$lib/components/common/Emoji.svelte';
 	import Spinner from '$lib/components/common/Spinner.svelte';
 	import { buildTree, draggedNoteId, expandedTreeFolders, type TreeNode } from './folderTree';
+	import WikiFolderButton from './wiki/WikiFolderButton.svelte';
+	import { loadWikis } from './wiki/wikiStore';
+	import WikiImportModal from './WikiImportModal.svelte';
+
+	import { getWikis, type WikiSummary } from '$lib/apis/notes-graph/wikiIngest';
+	import WikiSourceModal from './WikiSourceModal.svelte';
 
 	const i18n = getContext<typeof import('$lib/i18n').default>('i18n');
 	const { goto, active } = getPageContext();
@@ -26,19 +32,35 @@
 	let error = '';
 	let controller: AbortController | null = null;
 	let dropTarget: string | null = null;
+	// Folder an OKF bundle is being imported into (W6).
+	let importFolder: { id: string; name: string } | null = null;
+	let showImport = false;
+
+	// Wikis by root folder (W8: "Quelle hinzufügen" at the wiki's folder).
+	let wikis = new Map<string, WikiSummary>();
+	let sourceWiki: WikiSummary | null = null;
+	let showSource = false;
 
 	$: built = tree ? buildTree(tree.folders, tree.notes) : null;
 	$: noteFolder = new Map((tree?.notes ?? []).map((note) => [note.id, note.folder_id]));
+	$: folderParents = new Map((tree?.folders ?? []).map((folder) => [folder.id, folder.parent_id]));
 
 	const load = async () => {
 		controller?.abort();
 		controller = new AbortController();
 		const { signal } = controller;
 		try {
-			const result = await getNotesTree(localStorage.token, signal);
+			const [result] = await Promise.all([
+				getNotesTree(localStorage.token, signal),
+				loadWikis(localStorage.token)
+			]);
 			if (signal.aborted) return;
 			tree = result;
 			error = '';
+			// Wikis are optional: without the feature the call fails and no folder is a wiki.
+			getWikis(localStorage.token)
+				.then((list) => (wikis = new Map(list.map((wiki) => [wiki.root_folder_id, wiki]))))
+				.catch(() => (wikis = new Map()));
 		} catch (e) {
 			if (signal.aborted) return;
 			error = `${e}`;
@@ -173,6 +195,7 @@
 				{/if}
 				<span class="min-w-0 flex-1 truncate" title={node.folder.name}>{node.folder.name}</span>
 			</button>
+			<WikiFolderButton folder={node.folder} parents={folderParents} />
 			{#if node.folder.write}
 				<button
 					type="button"
@@ -182,6 +205,32 @@
 					on:click={() => newNoteIn(node.folder.id)}
 				>
 					<FileNavIcon name="plus" size={12} />
+				</button>
+				<button
+					type="button"
+					class="hidden size-5 shrink-0 items-center justify-center rounded-md text-base-400 hover:text-base-700 group-hover:flex focus-visible:flex dark:hover:text-base-200"
+					aria-label={$i18n.t('Import OKF bundle into {{name}}', { name: node.folder.name })}
+					title={$i18n.t('Import OKF bundle into {{name}}', { name: node.folder.name })}
+					on:click={() => {
+						importFolder = { id: node.folder.id, name: node.folder.name };
+						showImport = true;
+					}}
+				>
+					<FileNavIcon name="upload" size={12} />
+				</button>
+			{/if}
+			{#if wikis.get(node.folder.id)?.permission === 'write'}
+				<button
+					type="button"
+					class="hidden size-5 shrink-0 items-center justify-center rounded-md text-base-400 hover:text-base-700 group-hover:flex focus-visible:flex dark:hover:text-base-200"
+					aria-label={$i18n.t('Add source to {{name}}', { name: node.folder.name })}
+					title={$i18n.t('Add source to {{name}}', { name: node.folder.name })}
+					on:click={() => {
+						sourceWiki = wikis.get(node.folder.id) ?? null;
+						showSource = true;
+					}}
+				>
+					<FileNavIcon name="spark" size={12} />
 				</button>
 			{/if}
 			{#if node.count}
@@ -202,6 +251,29 @@
 		{/if}
 	</li>
 {/snippet}
+
+{#if importFolder}
+	<WikiImportModal
+		bind:show={showImport}
+		folderId={importFolder.id}
+		folderName={importFolder.name}
+		onImported={async () => {
+			if (importFolder) await refreshFolderChatLists(importFolder.id);
+			scheduleReload();
+		}}
+	/>
+{/if}
+
+{#if sourceWiki}
+	<WikiSourceModal
+		bind:show={showSource}
+		wiki={sourceWiki}
+		onChanged={async () => {
+			if (sourceWiki) await refreshFolderChatLists(sourceWiki.root_folder_id);
+			scheduleReload();
+		}}
+	/>
+{/if}
 
 <nav
 	data-notes-tree

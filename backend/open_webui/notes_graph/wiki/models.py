@@ -38,7 +38,9 @@ SourceKind = Literal['file', 'knowledge', 'url', 'chat', 'note']
 JobKind = Literal['ingest', 'lint', 'query', 'import', 'export']
 JobStatus = Literal['queued', 'running', 'succeeded', 'failed', 'cancelled']
 ChangeAction = Literal['create', 'update', 'deprecate', 'revert']
-ChangeStatus = Literal['applied', 'reverted']
+# 'pending' is a proposal waiting for review (autonomy 'suggest' or 'draft'); accepting it makes
+# it 'applied', rejecting it 'rejected'. Only 'applied' changes can be undone.
+ChangeStatus = Literal['applied', 'reverted', 'pending', 'rejected']
 
 JOB_DONE_STATUSES = ('succeeded', 'failed', 'cancelled')
 _DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
@@ -662,10 +664,10 @@ class WikiTable:
     # ---- changes ----
 
     async def insert_new_change(
-        self, wiki_id: str, form: WikiChangeForm, db: AsyncSession | None = None
+        self, wiki_id: str, form: WikiChangeForm, status: ChangeStatus = 'applied', db: AsyncSession | None = None
     ) -> WikiChangeModel:
         async with get_async_db_context(db) as db:
-            row = WikiChange(id=_new_id(), wiki_id=wiki_id, status='applied', **form.model_dump(), created_at=_now())
+            row = WikiChange(id=_new_id(), wiki_id=wiki_id, status=status, **form.model_dump(), created_at=_now())
             db.add(row)
             await db.commit()
             return WikiChangeModel.model_validate(row)
@@ -705,6 +707,49 @@ class WikiTable:
                 .limit(limit)
             )
             return [WikiChangeModel.model_validate(row) for row in (await db.execute(stmt)).scalars()]
+
+    async def get_changes(
+        self,
+        wiki_id: str,
+        *,
+        note_id: str | None = None,
+        job_id: str | None = None,
+        status: ChangeStatus | None = None,
+        skip: int = 0,
+        limit: int = 50,
+        db: AsyncSession | None = None,
+    ) -> list[WikiChangeModel]:
+        """Changes of a wiki, newest first, optionally of one note, one job or with one status."""
+        async with get_async_db_context(db) as db:
+            stmt = select(WikiChange).where(WikiChange.wiki_id == wiki_id)
+            if note_id is not None:
+                stmt = stmt.where(WikiChange.note_id == note_id)
+            if job_id is not None:
+                stmt = stmt.where(WikiChange.job_id == job_id)
+            if status is not None:
+                stmt = stmt.where(WikiChange.status == status)
+            stmt = stmt.order_by(WikiChange.created_at.desc(), WikiChange.id).offset(skip).limit(limit)
+            return [WikiChangeModel.model_validate(row) for row in (await db.execute(stmt)).scalars()]
+
+    async def update_change(
+        self, id: str, from_status: ChangeStatus, values: dict, db: AsyncSession | None = None
+    ) -> WikiChangeModel | None:
+        """Sets ``values`` (status, note_id, before, after) if the change still has ``from_status``.
+
+        None when it is unknown or another request changed its status first.
+        """
+        allowed = {k: v for k, v in values.items() if k in ('status', 'note_id', 'before', 'after')}
+        async with get_async_db_context(db) as db:
+            result = await db.execute(
+                update(WikiChange)
+                .where(WikiChange.id == id, WikiChange.status == from_status)
+                .values(**allowed)
+                .execution_options(synchronize_session=False)
+            )
+            await db.commit()
+            if not result.rowcount:
+                return None
+        return await self.get_change_by_id(id)
 
     async def mark_change_reverted(self, id: str, db: AsyncSession | None = None) -> bool:
         """Marks an applied change as reverted. False if it is unknown or was reverted already."""

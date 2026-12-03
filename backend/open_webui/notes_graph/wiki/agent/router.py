@@ -181,3 +181,9 @@ async def undo_single_change(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=ERROR_MESSAGES.ACCESS_PROHIBITED)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+# History, diffs and the review of proposals (step W9).
+from open_webui.notes_graph.wiki.agent.review_router import router as review_router  # noqa: E402
+
+router.include_router(review_router)

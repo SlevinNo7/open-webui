@@ -95,6 +95,24 @@ async def _since(wiki: WikiModel, knowledge_ids: list[str]) -> dict[str, int]:
     return since
 
 
+def subscription_changes(stored: dict | None, config_patch) -> dict:
+    """Config keys to store with a patch that changes ``knowledge_ids``: when each was subscribed.
+
+    Called by the wiki API when a wiki is created or updated. Without it the subscription time
+    was only stored by the first sync, and that sync is usually the one started by adding the
+    first file, which then counted as "already there" and was never ingested.
+    """
+    if config_patch is None or 'knowledge_ids' not in config_patch.model_fields_set:
+        return {}
+    ids = list(config_patch.knowledge_ids or [])
+    stored_since = dict((stored or {}).get('knowledge_since') or {})
+    now = int(time.time())
+    since = {kid: stored_since.get(kid, now) for kid in ids}
+    if since == stored_since:
+        return {}
+    return {'knowledge_since': since}
+
+
 async def _runner(wiki: WikiModel):
     """The user the wiki's automatic jobs run as, or None if that user may not write to the wiki."""
     user = await Users.get_user_by_id(wiki.user_id)

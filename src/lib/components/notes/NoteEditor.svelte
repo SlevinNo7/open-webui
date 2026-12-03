@@ -38,6 +38,10 @@
 
 	// fork:notes-graph – [[wikilinks]] with autocompletion
 	import { WikiLink } from '$lib/components/notes-graph/WikiLink';
+	import { Footnote } from '$lib/components/notes-graph/Footnote';
+	import { noteMarkdownToHtml } from '$lib/components/notes-graph/noteMarkdown';
+	import { setCollaborationMarkdownRenderer } from '$lib/components/common/RichTextInput/Collaboration';
+	setCollaborationMarkdownRenderer(noteMarkdownToHtml);
 	import NoteLinksMenu from '$lib/components/notes-graph/NoteLinksMenu.svelte';
 	import NoteWikiProperties from '$lib/components/notes-graph/NoteWikiProperties.svelte';
 
@@ -436,7 +440,7 @@
 	// Computed HTML for editor: fall back to markdown if HTML is missing
 	$: editorHtml =
 		activePage?.content?.html ||
-		(activePage?.content?.md ? marked.parse(activePage.content.md) : '');
+		(activePage?.content?.md ? noteMarkdownToHtml(activePage.content.md) : ''); // fork:notes-graph
 
 	const init = async () => {
 		const generation = ++loadGeneration;
@@ -1044,7 +1048,7 @@ ${content}
 				note.data.pages = note.data.pages.map((p) => (p.id === remote.id ? remote : p));
 				if (remote.id === activePageId && !note.write_access)
 					editor?.commands.setContent(
-						remote.content.json || remote.content.html || marked.parse(remote.content.md)
+						remote.content.json || remote.content.html || noteMarkdownToHtml(remote.content.md) // fork:notes-graph
 					);
 			}
 			return;
@@ -1608,7 +1612,7 @@ ${content}
 											id={`note-${note.id}-${renderedPage.id}`}
 											className="input-prose-sm ps-4 pe-0.5 pt-2 flex-1 min-h-[12rem]"
 											json={true}
-											extensions={[wikiLink]}
+											extensions={[wikiLink, Footnote]}
 											bind:value={renderedPage.content.json}
 											html={editorHtml}
 											documentId={activeDocumentId}

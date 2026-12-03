@@ -343,3 +343,21 @@ async def test_feature_switch_and_groups(api, world, make_user):
     await Groups.add_users_to_group(group.id, [owner.id])
     assert (await api.as_(owner).get('/')).status_code == 200
     assert (await api.as_(owner).post('/create', {'folder_id': folder.id})).status_code == 200
+
+
+async def test_subscribing_a_knowledge_base_stores_when(api, world):
+    if 'wiki' not in world:
+        await test_create_with_defaults_and_read(api, world)
+    wiki_id = world['wiki']['id']
+    dana = api.as_(world['dana'])
+    response = await dana.post(f'/{wiki_id}/update', {'config': {'knowledge_ids': ['kb-a']}})
+    assert response.status_code == 200, response.text
+    since = (await Wikis.get_wiki_by_id(wiki_id)).config['knowledge_since']
+    assert set(since) == {'kb-a'}
+
+    # Another change keeps the time; unsubscribing removes it.
+    await dana.post(f'/{wiki_id}/update', {'config': {'knowledge_ids': ['kb-a', 'kb-b']}})
+    stored = (await Wikis.get_wiki_by_id(wiki_id)).config['knowledge_since']
+    assert stored['kb-a'] == since['kb-a'] and 'kb-b' in stored
+    await dana.post(f'/{wiki_id}/update', {'config': {'knowledge_ids': None}})
+    assert (await Wikis.get_wiki_by_id(wiki_id)).config['knowledge_since'] == {}

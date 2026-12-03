@@ -59,6 +59,12 @@ Für Tests im Browser gegen `http://127.0.0.1:5173` muss das Backend diesen Orig
 scheitert der Socket (und damit das Speichern von Notizen):
 `CORS_ALLOW_ORIGIN="http://localhost:5173;http://127.0.0.1:5173"`.
 
+Datei-Uploads (Datei-Quellen, Wissensbasen) brauchen in der Slim-Variante pgvector. Lokal:
+`apt-get install postgresql-16-pgvector`, Cluster mit `initdb`/`pg_ctl` starten, `create extension vector`,
+dann `VECTOR_DB=pgvector PGVECTOR_DB_URL=postgresql://…` und für Embeddings ohne ML-Pakete
+`RAG_EMBEDDING_ENGINE=openai RAG_OPENAI_API_BASE_URL=… RAG_EMBEDDING_MODEL=…` (ein Fake-Server mit
+`/v1/embeddings` reicht für Tests).
+
 Daten liegen standardmäßig in `backend/data` (SQLite `webui.db`). Für PostgreSQL
 `DATABASE_URL` setzen. Der erste angelegte Account wird Admin.
 
@@ -94,6 +100,11 @@ npm run i18n:parse            # nach neuen $i18n.t(...)-Texten
 - TipTap-Node `wikiLink` mit Attributen `noteId`, `pageId`, `title`, `alias`;
   HTML: `<span data-type="wikilink" data-note-id="…">[[Titel]]</span>`
 - Index: Tabelle `note_link`, wird bei jedem Speichern einer Notiz komplett ersetzt
+- Notizen ohne HTML (KI, Import, API: nur `content.md`) rendert der Editor über
+  `notes-graph/noteMarkdown.ts` (eigene `Marked`-Instanz, auch für die Yjs-Erstbefüllung via
+  `setCollaborationMarkdownRenderer`): `[[…]]` wird zum `wikiLink`-Node, Fußnoten `[^key]` und
+  `[^key]: Text` zum `footnote`-Node (`Footnote.ts`). Beide Nodes geben ihre Markdown-Syntax als
+  HTML-Text aus, so schreibt Turndown sie beim Speichern unverändert zurück.
 
 ## OKF / LLM-Wiki
 
@@ -166,7 +177,9 @@ Notizordner wird zum Wiki, ein KI-Modell pflegt ihn, alles ist protokolliert und
   `tests/test_wiki_roundtrip.py` sichert Export → Import → Export mit dem Bundle aus Anhang A.
 - Quellen (W8, `wiki/ingest/`): Datei, Wissensbasis, URL, Chat, Notiz; gleicher Text wird
   übersprungen (`force` erzwingt). Abonnierte Wissensbasen werden über einen Event-Sink
-  automatisch aufgenommen.
+  automatisch aufgenommen. Der Zeitpunkt des Abonnements steht in
+  `config.knowledge_since` und wird beim Setzen von `knowledge_ids` über die API gestempelt
+  (`ingest.auto.subscription_changes`); nur danach verknüpfte Dateien laufen automatisch.
 - Wiki im Chat (`wiki/chat.py`): Im `#`-Picker gewählte Wikis hängen als
   `{type: 'wiki', id}` am Chat (`id: '*'` = alle lesbaren Wikis). Ein markierter Aufruf in
   `utils/tools.get_builtin_tools` gibt dem Modell dann `list_wiki_pages`, `search_wiki`,
